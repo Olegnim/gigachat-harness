@@ -1401,7 +1401,7 @@ Source: [`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts
 
 ### `edit`
 
-Edit an existing UTF-8 text file by replacing literal text.
+Edit an existing UTF-8 text file by replacing literal text. Arguments match the file's own text, without the `<line number>: ` prefix that read displays.
 
 ```json
 {
@@ -1413,11 +1413,11 @@ Edit an existing UTF-8 text file by replacing literal text.
     },
     "old_string": {
       "type": "string",
-      "description": "Literal text to replace."
+      "description": "Literal text to replace, exactly as it appears in the file — without the `<line number>: ` prefix shown by read."
     },
     "new_string": {
       "type": "string",
-      "description": "Literal replacement text. Use an empty string to delete the match."
+      "description": "Literal replacement text, without a line-number prefix. Use an empty string to delete the match."
     },
     "replace_all": {
       "type": "boolean",
@@ -1436,7 +1436,7 @@ Source: [`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts
 
 ### `read`
 
-Read a UTF-8 text file and return line-numbered content.
+Read a UTF-8 text file and return line-numbered content; the `<line number>: ` prefix is display-only.
 
 ```json
 {
@@ -1551,7 +1551,7 @@ Search file contents with a ripgrep regular expression. Returns matching lines w
   "properties": {
     "pattern": {
       "type": "string",
-      "description": "Regular expression to search for (ripgrep syntax)."
+      "description": "Regular expression to search for (ripgrep syntax). Escape metacharacters to match literal text, e.g. `foo\\(bar\\)`."
     },
     "path": {
       "type": "string",

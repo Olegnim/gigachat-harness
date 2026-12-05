@@ -1419,11 +1419,11 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
     },
     "old_string": {
       "type": "string",
-      "description": "Literal text to replace."
+      "description": "Literal text to replace, exactly as it appears in the file — without the `<line number>: ` prefix shown by read."
     },
     "new_string": {
       "type": "string",
-      "description": "Literal replacement text. Use an empty string to delete the match."
+      "description": "Literal replacement text, without a line-number prefix. Use an empty string to delete the match."
     },
     "replace_all": {
       "type": "boolean",
@@ -1557,7 +1557,7 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
   "properties": {
     "pattern": {
       "type": "string",
-      "description": "Regular expression to search for (ripgrep syntax)."
+      "description": "Regular expression to search for (ripgrep syntax). Escape metacharacters to match literal text, e.g. `foo\\(bar\\)`."
     },
     "path": {
       "type": "string",

@@ -8,11 +8,11 @@ Verify your work by running the code or tests. Keep answers brief and factual.
 
 Check the [exit code: N] marker on every bash result; investigate failures before moving on.
 
-Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.
+Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file. Each returned line starts with a `<line number>: ` prefix that is display-only: it is not part of the file, so never include it when writing or editing that text.
 
 Read an existing file before overwriting it with write and prefer edit for targeted changes.
 
-Read a file before editing it unless you just created or edited it in this session.
+Read a file before editing it unless you just created or edited it in this session. Both arguments carry the file's own text: strip the `<line number>: ` prefix that read displays, and keep indentation exact. If the edit reports that the text was not found, a copied line-number prefix is the usual cause.
 
 Prefer apply_patch over separate edit calls for changes across files or separated regions. Give every hunk enough surrounding context lines to match one place in the current file. The whole patch is checked first (syntax, hunk matching, missing files) and a rejected patch changes nothing; once applying starts, operations run in order, stop at the first failure, and are not rolled back, so re-read affected files before retrying when needed.
 
@@ -172,13 +172,13 @@ interface ToolArgsMap {
   } & Record<string, JsonValue>;
   /** Inspect desktop access, select an application and window, read accessibility state, capture screenshots or dispatch input. Use appHandle from getApp; verify actions by reading fresh state. */
   cua: unknown;
-  /** Edit an existing UTF-8 text file by replacing literal text. */
+  /** Edit an existing UTF-8 text file by replacing literal text. Arguments match the file's own text, without the `<line number>: ` prefix that read displays. */
   edit: {
     /** Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments. */
     file_path: string;
-    /** Literal text to replace. */
+    /** Literal text to replace, exactly as it appears in the file — without the `<line number>: ` prefix shown by read. */
     old_string: string;
-    /** Literal replacement text. Use an empty string to delete the match. */
+    /** Literal replacement text, without a line-number prefix. Use an empty string to delete the match. */
     new_string: string;
     /** Replace all matches. Defaults to false; when false, old_string must appear exactly once. */
     replace_all?: boolean;
@@ -198,7 +198,7 @@ interface ToolArgsMap {
   } & Record<string, JsonValue>;
   /** Search file contents with a ripgrep regular expression. Returns matching lines with line numbers, grouped by file. Returns up to 250 matches; a larger result reports where the complete match list was saved. */
   grep: {
-    /** Regular expression to search for (ripgrep syntax). */
+    /** Regular expression to search for (ripgrep syntax). Escape metacharacters to match literal text, e.g. `foo\(bar\)`. */
     pattern: string;
     /** File or directory to search. Defaults to the session workspace; a relative path resolves against it. */
     path?: string;
@@ -225,7 +225,7 @@ interface ToolArgsMap {
   } & Record<string, JsonValue>;
   /** List your entire subagent tree: the root agent and all reachable continuable descendants, including yourself. Shared capacity reports running/limit; do not spawn more agents when capacity is limited. Rows carry names, descriptions, and status. A descendant's name is its path from the root, such as reviewer/checker. You can message any other agent in the subagent tree. running means it is working; inactive means no turn is executing; it does not indicate task completion, success, or failure. corrupt, unsupported, or unavailable means this row's own descendants could not be read; the row itself is still a member you can message. While you remain active, you will be notified when a direct child finishes; there is no need to keep checking its status. Use send_message to continue the conversation. */
   list_agents: Record<string, JsonValue>;
-  /** Read a UTF-8 text file and return line-numbered content. */
+  /** Read a UTF-8 text file and return line-numbered content; the `<line number>: ` prefix is display-only. */
   read: {
     /** Path to read, resolved by the filesystem backend. */
     file_path: string;

@@ -8,11 +8,11 @@ Model-switch guidance version 1.
 
 Check the [exit code: N] marker on every bash result; investigate failures before moving on.
 
-Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.
+Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file. Each returned line starts with a `<line number>: ` prefix that is display-only: it is not part of the file, so never include it when writing or editing that text.
 
 Read an existing file before overwriting it with write and prefer edit for targeted changes.
 
-Read a file before editing it unless you just created or edited it in this session.
+Read a file before editing it unless you just created or edited it in this session. Both arguments carry the file's own text: strip the `<line number>: ` prefix that read displays, and keep indentation exact. If the edit reports that the text was not found, a copied line-number prefix is the usual cause.
 
 Use the glob tool — not shell find — to discover files by path pattern.
 
@@ -50,11 +50,11 @@ Model-switch guidance version 3.
 
 Check the [exit code: N] marker on every bash result; investigate failures before moving on.
 
-Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.
+Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file. Each returned line starts with a `<line number>: ` prefix that is display-only: it is not part of the file, so never include it when writing or editing that text.
 
 Read an existing file before overwriting it with write and prefer edit for targeted changes.
 
-Read a file before editing it unless you just created or edited it in this session.
+Read a file before editing it unless you just created or edited it in this session. Both arguments carry the file's own text: strip the `<line number>: ` prefix that read displays, and keep indentation exact. If the edit reports that the text was not found, a copied line-number prefix is the usual cause.
 
 Use the glob tool — not shell find — to discover files by path pattern.
 

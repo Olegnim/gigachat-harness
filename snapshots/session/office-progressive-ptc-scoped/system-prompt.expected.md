@@ -6,11 +6,11 @@ Verify your work by running the code or tests. Keep answers brief and factual.
 
 `run_code` is the only tool you can call directly — a tool call naming any other tool fails. Reach every tool the SDK declares below from inside the program.
 
-Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.
+Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file. Each returned line starts with a `<line number>: ` prefix that is display-only: it is not part of the file, so never include it when writing or editing that text.
 
 Read an existing file before overwriting it with write and prefer edit for targeted changes.
 
-Read a file before editing it unless you just created or edited it in this session.
+Read a file before editing it unless you just created or edited it in this session. Both arguments carry the file's own text: strip the `<line number>: ` prefix that read displays, and keep indentation exact. If the edit reports that the text was not found, a copied line-number prefix is the usual cause.
 
 Prefer apply_patch over separate edit calls for changes across files or separated regions. Give every hunk enough surrounding context lines to match one place in the current file. The whole patch is checked first (syntax, hunk matching, missing files) and a rejected patch changes nothing; once applying starts, operations run in order, stop at the first failure, and are not rolled back, so re-read affected files before retrying when needed.
 
@@ -70,13 +70,13 @@ interface ToolArgsMap {
     /** Optional positive safe-integer limit on automatic continuation rounds. */
     max_goal_rounds?: number;
   } & Record<string, JsonValue>;
-  /** Edit an existing UTF-8 text file by replacing literal text. */
+  /** Edit an existing UTF-8 text file by replacing literal text. Arguments match the file's own text, without the `<line number>: ` prefix that read displays. */
   edit: {
     /** Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments. */
     file_path: string;
-    /** Literal text to replace. */
+    /** Literal text to replace, exactly as it appears in the file — without the `<line number>: ` prefix shown by read. */
     old_string: string;
-    /** Literal replacement text. Use an empty string to delete the match. */
+    /** Literal replacement text, without a line-number prefix. Use an empty string to delete the match. */
     new_string: string;
     /** Replace all matches. Defaults to false; when false, old_string must appear exactly once. */
     replace_all?: boolean;
@@ -96,7 +96,7 @@ interface ToolArgsMap {
   } & Record<string, JsonValue>;
   /** Search file contents with a ripgrep regular expression. Returns matching lines with line numbers, grouped by file. Returns up to 250 matches; a larger result reports where the complete match list was saved. */
   grep: {
-    /** Regular expression to search for (ripgrep syntax). */
+    /** Regular expression to search for (ripgrep syntax). Escape metacharacters to match literal text, e.g. `foo\(bar\)`. */
     pattern: string;
     /** File or directory to search. Defaults to the session workspace; a relative path resolves against it. */
     path?: string;
@@ -125,7 +125,7 @@ interface ToolArgsMap {
   list_agents: Record<string, JsonValue>;
   /** Get absolute paths to bundled Python and library directories, plus bundled Python distribution versions. Node.js and pnpm paths are included when the payload provides them. Python includes numpy, pandas, python-docx, python-pptx, openpyxl, Pillow, lxml, and XlsxWriter. Use these libraries for Office files unless the user or workspace instructions select another environment. When Node.js and pnpm paths are returned, run pnpm with that Node executable and pnpm script path. This does not change PATH or package-manager settings. */
   load_workspace_dependencies: Record<string, JsonValue>;
-  /** Read a UTF-8 text file and return line-numbered content. */
+  /** Read a UTF-8 text file and return line-numbered content; the `<line number>: ` prefix is display-only. */
   read: {
     /** Path to read, resolved by the filesystem backend. */
     file_path: string;
@@ -573,13 +573,13 @@ interface ToolArgsMap {
     /** Rendering backend; omit to use the first available for this file type. poppler renders pdf only. */
     renderer?: "libreoffice" | "poppler";
   } & Record<string, JsonValue>;
-  /** Edit an existing UTF-8 text file by replacing literal text. */
+  /** Edit an existing UTF-8 text file by replacing literal text. Arguments match the file's own text, without the `<line number>: ` prefix that read displays. */
   edit: {
     /** Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments. */
     file_path: string;
-    /** Literal text to replace. */
+    /** Literal text to replace, exactly as it appears in the file — without the `<line number>: ` prefix shown by read. */
     old_string: string;
-    /** Literal replacement text. Use an empty string to delete the match. */
+    /** Literal replacement text, without a line-number prefix. Use an empty string to delete the match. */
     new_string: string;
     /** Replace all matches. Defaults to false; when false, old_string must appear exactly once. */
     replace_all?: boolean;
@@ -599,7 +599,7 @@ interface ToolArgsMap {
   } & Record<string, JsonValue>;
   /** Search file contents with a ripgrep regular expression. Returns matching lines with line numbers, grouped by file. Returns up to 250 matches; a larger result reports where the complete match list was saved. */
   grep: {
-    /** Regular expression to search for (ripgrep syntax). */
+    /** Regular expression to search for (ripgrep syntax). Escape metacharacters to match literal text, e.g. `foo\(bar\)`. */
     pattern: string;
     /** File or directory to search. Defaults to the session workspace; a relative path resolves against it. */
     path?: string;
@@ -628,7 +628,7 @@ interface ToolArgsMap {
   list_agents: Record<string, JsonValue>;
   /** Get absolute paths to bundled Python and library directories, plus bundled Python distribution versions. Node.js and pnpm paths are included when the payload provides them. Python includes numpy, pandas, python-docx, python-pptx, openpyxl, Pillow, lxml, and XlsxWriter. Use these libraries for Office files unless the user or workspace instructions select another environment. When Node.js and pnpm paths are returned, run pnpm with that Node executable and pnpm script path. This does not change PATH or package-manager settings. */
   load_workspace_dependencies: Record<string, JsonValue>;
-  /** Read a UTF-8 text file and return line-numbered content. */
+  /** Read a UTF-8 text file and return line-numbered content; the `<line number>: ` prefix is display-only. */
   read: {
     /** Path to read, resolved by the filesystem backend. */
     file_path: string;
