@@ -126,7 +126,7 @@ pnpm run doc-sync      # documentation gates
 pnpm run package:desktop:win:x64:unsigned
 ```
 
-解包后的应用写入 `apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked/GigaChat Harness.exe`，NSIS 安装包位于同一目录，文件名为 `deepseek-harness-<version>-win-x64-unsigned.exe` — 文件名来自 `apps/desktop/scripts/electron-builder-config.mjs` 中的 `artifactName`，仍沿用上游名称。Windows 签名变量位于 `apps/desktop/config/windows-packaging/*.env.example`；把示例复制到机器的配置目录，并让真实文件留在 Git 之外。
+解包后的应用写入 `apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked/GigaChat Harness.exe`，NSIS 安装包位于同一目录，文件名为 `gigachat-harness-<version>-win-x64-unsigned.exe` — 文件名来自 `apps/desktop/scripts/electron-builder-config.mjs` 中的 `artifactName`。Windows 签名变量位于 `apps/desktop/config/windows-packaging/*.env.example`；把示例复制到机器的配置目录，并让真实文件留在 Git 之外。
 
 ## 与上游同步
 

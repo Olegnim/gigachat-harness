@@ -126,7 +126,7 @@ pnpm run doc-sync      # documentation gates
 pnpm run package:desktop:win:x64:unsigned
 ```
 
-Распакованное приложение пишется в `apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked/GigaChat Harness.exe`, установщик NSIS лежит рядом как `deepseek-harness-<version>-win-x64-unsigned.exe` — имя файла берётся из `artifactName` в `apps/desktop/scripts/electron-builder-config.mjs` и до сих пор несёт имя апстрима. Переменные подписи Windows находятся в `apps/desktop/config/windows-packaging/*.env.example`; скопируйте пример в каталог конфигурации машины, а настоящий файл держите вне Git.
+Распакованное приложение пишется в `apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked/GigaChat Harness.exe`, установщик NSIS лежит рядом как `gigachat-harness-<version>-win-x64-unsigned.exe` — имя файла берётся из `artifactName` в `apps/desktop/scripts/electron-builder-config.mjs`. Переменные подписи Windows находятся в `apps/desktop/config/windows-packaging/*.env.example`; скопируйте пример в каталог конфигурации машины, а настоящий файл держите вне Git.
 
 ## Синхронизация с апстримом
 

@@ -126,7 +126,7 @@ pnpm run doc-sync      # documentation gates
 pnpm run package:desktop:win:x64:unsigned
 ```
 
-The unpacked application is written to `apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked/GigaChat Harness.exe`, with the NSIS installer beside it as `deepseek-harness-<version>-win-x64-unsigned.exe` — the file name comes from `artifactName` in `apps/desktop/scripts/electron-builder-config.mjs` and still carries the upstream name. Windows signing variables live in `apps/desktop/config/windows-packaging/*.env.example`; copy the example to the machine configuration directory and keep the real file outside Git.
+The unpacked application is written to `apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked/GigaChat Harness.exe`, with the NSIS installer beside it as `gigachat-harness-<version>-win-x64-unsigned.exe` — the file name comes from `artifactName` in `apps/desktop/scripts/electron-builder-config.mjs`. Windows signing variables live in `apps/desktop/config/windows-packaging/*.env.example`; copy the example to the machine configuration directory and keep the real file outside Git.
 
 ## Sync with upstream
 
