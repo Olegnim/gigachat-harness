@@ -3877,9 +3877,23 @@ export interface Config {
    * (default 500). Large payloads (a `write` body, a long command) would
    * otherwise ride into the next request unbounded — precisely in a loop
    * scenario; the cap bounds the reminder, never the detection (the chain key
-   * always compares the FULL canonical string).
+   * always compares the FULL canonical string). The same cap bounds the failure
+   * message quoted by a failure reminder.
    */
   argumentsPreviewChars?: number
+  /**
+   * Counts of consecutive failed calls that each trigger one failure reminder
+   * (default `[]`, which disables failure reminders entirely). A reminder fires
+   * at most once per streak, so a long run of failures draws one nudge, not one
+   * per call. Enabling any value also enables {@link Config.failureFamilyThreshold}.
+   */
+  failureThresholds?: number[]
+  /**
+   * Repeats of one cause — the same tool failing with the same error code —
+   * that trigger one reminder naming the cause (default 3). It fires once per
+   * cause and is independent of {@link Config.failureThresholds}.
+   */
+  failureFamilyThreshold?: number
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-repeat-tool-reminder -->

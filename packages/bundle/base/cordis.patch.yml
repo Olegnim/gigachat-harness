@@ -479,6 +479,10 @@
         # state, so a repeat after one is not a loop.
         restartCountAfter: [wait_agent, job_output, ask_user_question]
         argumentsPreviewChars: 500
+        # Failure reminders stay off in the shipped composition: recorded sessions
+        # that contain failure runs predate the detector. Set a count here (for
+        # example 3) to have the guard name a repeating failure cause.
+        failureThresholds: []
 
     # The shared base enables the stable model-facing web_fetch tool. The Web app
     # disables this host row and composes it per agent preset; products with a

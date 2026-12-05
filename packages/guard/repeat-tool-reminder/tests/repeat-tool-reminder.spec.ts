@@ -249,8 +249,8 @@ describe('chain semantics', () => {
     expect(reminders(agent)).toEqual([])
   })
 
-  it('failed restartCountAfter calls count like any other call', async () => {
-    const ctx = await harness({ restartCountAfter: ['failing'] })
+  it('a failing restartCountAfter tool draws the failure reminders instead of the repeat one', async () => {
+    const ctx = await harness({ restartCountAfter: ['failing'], failureThresholds: [3] })
     ctx.tools.register(defineContentToolFixture({ name: 'failing', description: 'f', parameters: {}, async execute() { throw new Error('unknown job') } }))
     const adapter = new MockAdapter([
       ...Array.from({ length: 3 }, (_, i) => toolCallResponse(`c${i}`, 'failing', {})),
@@ -261,7 +261,12 @@ describe('chain semantics', () => {
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
     await waitForIdle(ctx, agent)
 
-    expect(reminders(agent).map(message => message.source)).toEqual([guardSource('failing', 3)])
+    const found = reminders(agent)
+    expect(found.map(message => (message.source as { summary: string }).summary)).toEqual([
+      '3 failed calls',
+      'failing × 3 (UNCODED)',
+    ])
+    expect(found[1]!.text).toContain('unknown job')
   })
 
   it('include patterns track only matching tools (wildcard star)', async () => {
@@ -510,5 +515,89 @@ describe('config validation fails loud', () => {
     await expect(ctx.plugin(RepeatToolGuard, { argumentsPreviewChars: 0 })).rejects.toThrow(/argumentsPreviewChars/)
     const ctx2 = await spine()
     await expect(ctx2.plugin(RepeatToolGuard, { argumentsPreviewChars: 12.5 })).rejects.toThrow(/argumentsPreviewChars/)
+  })
+
+  it('rejects an invalid failure threshold or family threshold', async () => {
+    const belowTwo = await spine()
+    await expect(belowTwo.plugin(RepeatToolGuard, { failureThresholds: [1] })).rejects.toThrow(/failure threshold/)
+    const duplicate = await spine()
+    await expect(duplicate.plugin(RepeatToolGuard, { failureThresholds: [3, 3] })).rejects.toThrow(/duplicates/)
+    const family = await spine()
+    await expect(family.plugin(RepeatToolGuard, { failureFamilyThreshold: 1 })).rejects.toThrow(/failureFamilyThreshold/)
+  })
+})
+
+describe('failure streaks', () => {
+  /** Register a tool whose executions fail, and drive the agent through the supplied calls. */
+  async function failures(config: Config, calls: { tool: string; args: Record<string, unknown> }[]): Promise<Agent> {
+    const ctx = await harness(config)
+    ctx.tools.register(defineContentToolFixture({
+      name: 'failing',
+      description: 'f',
+      parameters: {},
+      async execute() { throw new Error('unknown job') },
+    }))
+    ctx.tools.register(defineContentToolFixture({
+      name: 'also-failing',
+      description: 'g',
+      parameters: {},
+      async execute() { throw new Error('no such file') },
+    }))
+    ctx.llm.registerAdapter(['mock'], new MockAdapter([
+      ...calls.map((call, i) => toolCallResponse(`c${i}`, call.tool, call.args)),
+      textResponse('done'),
+    ]))
+    const agent = await ctx.agentLoop.create(brandString<SessionId>('a1'), { provider: 'mock', model: 'mock' })
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+    await waitForIdle(ctx, agent)
+    return agent
+  }
+
+  it('reminds once at three consecutive failures even when the calls differ', async () => {
+    const agent = await failures({ failureThresholds: [3] }, [
+      { tool: 'failing', args: { a: 1 } },
+      { tool: 'also-failing', args: { b: 2 } },
+      { tool: 'failing', args: { c: 3 } },
+    ])
+    const found = reminders(agent)
+    expect(found.map(message => (message.source as { summary: string }).summary)).toEqual(['3 failed calls'])
+    expect(found[0]!.text).toContain('3 consecutive tool calls failed')
+  })
+
+  it('a success in between resets the streak', async () => {
+    const ctx = await harness({ failureThresholds: [3] })
+    ctx.tools.register(defineContentToolFixture({ name: 'failing', description: 'f', parameters: {}, async execute() { throw new Error('unknown job') } }))
+    ctx.llm.registerAdapter(['mock'], new MockAdapter([
+      toolCallResponse('c1', 'failing', { a: 1 }),
+      toolCallResponse('c2', 'failing', { a: 2 }),
+      toolCallResponse('c3', 'probe', {}),
+      toolCallResponse('c4', 'failing', { a: 3 }),
+      textResponse('done'),
+    ]))
+    const agent = await ctx.agentLoop.create(brandString<SessionId>('a1'), { provider: 'mock', model: 'mock' })
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+    await waitForIdle(ctx, agent)
+    expect(reminders(agent)).toEqual([])
+  })
+
+  it('names the repeated cause once per streak', async () => {
+    const agent = await failures({ failureThresholds: [99] }, [
+      { tool: 'failing', args: { a: 1 } },
+      { tool: 'failing', args: { a: 2 } },
+      { tool: 'failing', args: { a: 3 } },
+      { tool: 'failing', args: { a: 4 } },
+    ])
+    const found = reminders(agent)
+    expect(found.map(message => (message.source as { summary: string }).summary)).toEqual(['failing × 3 (UNCODED)'])
+    expect(found[0]!.text).toContain('One cause is producing these failures')
+  })
+
+  it('failure reminders stay off until a failure threshold is configured', async () => {
+    const agent = await failures({}, [
+      { tool: 'failing', args: { a: 1 } },
+      { tool: 'failing', args: { a: 2 } },
+      { tool: 'failing', args: { a: 3 } },
+    ])
+    expect(reminders(agent)).toEqual([])
   })
 })

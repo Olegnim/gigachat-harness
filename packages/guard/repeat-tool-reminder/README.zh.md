@@ -43,6 +43,8 @@ kind: "package-reference"
     exclude: [todo_write]        # never track these tools
     restartCountAfter: [wait_agent] # these calls restart the count without counting
     argumentsPreviewChars: 500   # cap on arguments shown in the detailed reminder
+    failureThresholds: []        # consecutive failures that draw a failure reminder; empty disables them
+    failureFamilyThreshold: 3    # repeats of one cause before the repeated-cause reminder
 ```
 
 | 字段 | 默认值 | 含义 |
@@ -51,13 +53,19 @@ kind: "package-reference"
 | `include` | `[]` | 只跟踪这些工具；空表示所有工具 |
 | `exclude` | `[]` | 绝不跟踪这些工具；对它们的调用既不计数也不重置 |
 | `restartCountAfter` | `[]` | 对这些工具的成功调用会结束当前计数且自身不计数，失败的调用照常计数；`dsh` 基础组合包列出 `wait_agent`、`job_output` 和 `ask_user_question`，因此等待 subagent、后台任务或用户回答不会收到提醒 |
-| `argumentsPreviewChars` | `500` | 详细提醒中显示多少字符的重复参数 |
+| `argumentsPreviewChars` | `500` | 详细提醒中显示多少字符的重复参数或失败消息 |
+| `failureThresholds` | `[]` | 触发失败提醒的连续失败次数；每个次数在一次连续失败中只触发一次，空列表会同时关闭两类失败提醒 |
+| `failureFamilyThreshold` | `3` | 同一原因（同一工具以同一错误码失败）重复到该次数时触发原因重复提醒 |
 
 无效配置会在启动时以清晰错误失败——空的 `thresholds` 列表、小于 2 的重复次数或重复值——绝不会静默改变行为。生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-repeat-tool-reminder)记录每个受支持的值。
 
 ### 你会得到什么
 
 按默认值，以相同参数重复同一调用的模型会在第三次重复时收到简短提醒——先分析上一次结果再调用——并在第五次和第八次收到详细提醒，列出工具与重复参数，使其决定改变方法、收集更多证据还是结束任务。只统计模型直接发起的调用，包括 `run_code`；PTC 程序内部的调用既不递增也不重置计数。新的用户消息会清零计数，因此全新指令绝不会被当作循环。`dsh` 基础组合包还把 `wait_agent`、`job_output` 和 `ask_user_question` 列入 `restartCountAfter`，因此反复等待 subagent、后台任务或用户回答不会收到提醒；并把 `todo_write`、`team_task_update` 和 `update_goal` 列入 `exclude`，因此穿插在重复调用之间的这些更新不会掩盖循环。提醒出现在重复调用的结果之后、归属于插件，模型像阅读任何其他消息一样阅读它。
+
+### 连续失败
+
+连续失败是第二个循环信号，默认关闭：设置 `failureThresholds` 才会启用。达到配置的连续失败次数时，模型收到一条提醒，要求阅读失败信息并改变做法，与具体是哪个工具失败无关。与此同时，当同一工具以同一错误码连续失败 `failureFamilyThreshold` 次时，模型收到一条指出该原因并引用受限失败消息（工具自带的恢复指令）的提醒，因为重复的是同一个故障，而不是多个故障。两类提醒在一次连续失败中各自最多触发一次，成功调用或新的用户消息会重置它们；失败提醒触发的那次调用不再触发相同重复提醒，因此一次失败不会收到两条重叠提示。
 
 -----
 
@@ -161,6 +169,37 @@ The repeated calls are not making progress. Do not call this tool with these exa
 
 仅追加；新出现的内容位于可复用请求前缀之后，不会使现有 KV Cache 条目失效。
 
+### 连续失败上下文消息
+
+#### 模型看到什么
+
+配置 `failureThresholds` 后，达到阈值的那次调用会收到一条提醒；同一原因重复时，原因重复提醒会取而代之。
+
+##### 连续失败提醒
+
+```markdown
+<count> consecutive tool calls failed. Repeating a failing approach is not progress: read the failure message, follow any remedy it names, and change the command, path, or arguments before the next call.
+```
+
+##### 原因重复提醒
+
+```markdown
+The same failure repeated:
+- tool: <toolName>
+- consecutive_failures: <count>
+- error: <code>
+- message: <bounded failure message>
+One cause is producing these failures. Fix that cause before retrying; another attempt through the same path fails the same way.
+```
+
+#### Token 影响
+
+达到配置阈值前不产生 token；每条提醒都会作为该 agent 的历史记录保留，`argumentsPreviewChars` 限制所引用失败消息的长度。
+
+#### KV Cache 影响
+
+仅追加；新出现的内容位于可复用请求前缀之后，不会使现有 KV Cache 条目失效。
+
 ## 已知限制与延期工作
 
 <a id="known-limitations-and-deferred-work"></a>
@@ -175,6 +214,7 @@ The repeated calls are not making progress. Do not call this tool with these exa
 - **合理的幂等轮询超过阈值后仍会收到提醒**，除非其工具列在 `restartCountAfter` 中——可通过 `thresholds`／`exclude`／`restartCountAfter` 配置释放压力。
 - **`restartCountAfter` 只匹配工具名**——列出 `job_output` 也会停止对重复非阻塞读取（未设置 `wait`）的提醒，jobs 提示词已劝阻这种用法。
 - **超过最高阈值后链不再提醒**——提醒只在精确达到所配置的次数时触发，超过后不会继续发送。
+- **失败提醒默认关闭**——`dsh` 基础组合包保持 `failureThresholds` 为空，因此在部署主动开启前只报告相同重复；包含连续失败的录制会话快照是在该检测器出现之前录制的。
 
 <a id="dev-note"></a>
 ### 开发备注

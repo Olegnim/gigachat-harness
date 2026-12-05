@@ -43,6 +43,8 @@ When you want to change when reminders fire or which tools they cover, mount the
     exclude: [todo_write]        # never track these tools
     restartCountAfter: [wait_agent] # these calls restart the count without counting
     argumentsPreviewChars: 500   # cap on arguments shown in the detailed reminder
+    failureThresholds: []        # consecutive failures that draw a failure reminder; empty disables them
+    failureFamilyThreshold: 3    # repeats of one cause before the repeated-cause reminder
 ```
 
 | Field | Default | Meaning |
@@ -51,13 +53,19 @@ When you want to change when reminders fire or which tools they cover, mount the
 | `include` | `[]` | Only these tools are tracked; empty means every tool |
 | `exclude` | `[]` | These tools are never tracked; calls to them neither count nor reset |
 | `restartCountAfter` | `[]` | Successful calls to these tools end the count without counting, while failed calls count as usual; the `dsh` base bundle lists `wait_agent`, `job_output`, and `ask_user_question`, so waiting for a subagent, a background job, or a user answer draws no reminder |
-| `argumentsPreviewChars` | `500` | How many characters of the repeated arguments the detailed reminder shows |
+| `argumentsPreviewChars` | `500` | How many characters of the repeated arguments or failure message the reminder shows |
+| `failureThresholds` | `[]` | Consecutive failing calls that trigger one failure reminder; each count fires once per streak, and an empty list disables both failure reminders |
+| `failureFamilyThreshold` | `3` | Repeats of one cause — the same tool failing with the same error code — that trigger the repeated-cause reminder |
 
 Invalid configuration fails at startup with a clear error — an empty `thresholds` list, a repeat count below 2, or a duplicate — never a silent change of behavior. The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-repeat-tool-reminder) documents every accepted value.
 
 ### What you get
 
 With the defaults, a model that repeats the same call with identical arguments receives a short reminder on the third repeat — to analyze the previous result before calling again — and detailed reminders on the fifth and eighth, naming the tool and the repeated arguments so it can decide whether to change approach, gather more evidence, or finish. Only model-direct calls count, including `run_code`; calls inside a PTC program neither increment nor reset the count. A new user message clears the count, so a fresh instruction is never treated as a loop. The `dsh` base bundle also lists `wait_agent`, `job_output`, and `ask_user_question` in `restartCountAfter`, so waiting repeatedly for a subagent, a background job, or a user answer draws no reminder, and lists `todo_write`, `team_task_update`, and `update_goal` in `exclude`, so these updates between repeated calls do not hide a loop. Reminders appear in the conversation after the repeated call's result, attributed to the plugin, so the model reads them like any other message.
+
+### Failure streaks
+
+A run of failing calls is a second loop signal, and it is opt-in: set `failureThresholds` to turn it on. At each configured count of consecutive failures the model receives one reminder telling it to read the failure and change the approach, whatever tools failed. Independently, when one tool fails `failureFamilyThreshold` times in a row with the same error code, the model receives a reminder naming that cause and quoting the bounded failure message — the tool's own remedy — because one fault is repeating rather than several. Both reminders fire at most once per streak and are reset by a successful call or a new user message. When a failure reminder is due, the identical-repeat reminder is skipped for that call, so one failure never draws two overlapping nudges.
 
 -----
 
@@ -161,6 +169,37 @@ Each reminder is retained history; `argumentsPreviewChars` bounds its data-depen
 
 Append-only; newly visible content follows the reusable request prefix and does not invalidate existing KV-cache entries.
 
+### Consecutive-failure context message
+
+#### What the model sees
+
+With `failureThresholds` configured, the call that reaches a threshold receives one reminder; the repeated-cause reminder replaces it when the same cause repeats.
+
+##### Failure-streak reminder
+
+```markdown
+<count> consecutive tool calls failed. Repeating a failing approach is not progress: read the failure message, follow any remedy it names, and change the command, path, or arguments before the next call.
+```
+
+##### Repeated-cause reminder
+
+```markdown
+The same failure repeated:
+- tool: <toolName>
+- consecutive_failures: <count>
+- error: <code>
+- message: <bounded failure message>
+One cause is producing these failures. Fix that cause before retrying; another attempt through the same path fails the same way.
+```
+
+#### Token effect
+
+Zero tokens until a configured threshold is reached; each reminder is retained history for that agent, and `argumentsPreviewChars` bounds the quoted failure message.
+
+#### KV Cache effect
+
+Append-only; newly visible content follows the reusable request prefix and does not invalidate existing KV-cache entries.
+
 ## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>
@@ -175,6 +214,7 @@ These limits define when the guard is a poor fit. They are current package const
 - **Legitimate idempotent polling still draws nudges** past the thresholds unless its tool is listed in `restartCountAfter` — the pressure valves are the `thresholds`/`exclude`/`restartCountAfter` config.
 - **`restartCountAfter` matches tool names only** — listing `job_output` also stops reminders for repeated non-blocking reads (`wait` unset), which the jobs prompt already discourages.
 - **Past the highest threshold a chain goes silent** — reminders fire only at exact configured counts, never beyond them.
+- **Failure reminders ship disabled** — the `dsh` base bundle keeps `failureThresholds` empty, so only identical repeats are reported until a deployment opts in; the recorded-session snapshots that contain failure runs were recorded before the detector existed.
 
 <a id="dev-note"></a>
 ### Dev Note

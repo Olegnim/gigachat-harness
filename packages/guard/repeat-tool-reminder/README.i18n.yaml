@@ -21,11 +21,14 @@
   en: c6b47c1f0034c021
   zh: 5a2097425754d8b0
 /deepseek-ai-dsh-repeat-tool-reminder/use-this-package/setting-the-thresholds-and-scope:
-  en: 7607aba97759fabd
-  zh: 890f055255699beb
+  en: fc6ed0a226d33c33
+  zh: b9aed73cea1736d5
 /deepseek-ai-dsh-repeat-tool-reminder/use-this-package/what-you-get:
-  en: fbae1e5d16a701ec
-  zh: 3a82a7b204cd503e
+  en: 6fdf910e46eae61b
+  zh: 34e248764aea719d
+/deepseek-ai-dsh-repeat-tool-reminder/use-this-package/failure-streaks:
+  en: 8f35bcef34b70b3f
+  zh: 5742cfdb8ed2004c
 /deepseek-ai-dsh-repeat-tool-reminder/understand-the-implementation:
   en: dd6d7a1571af5a9a
   zh: eba00095dfc1c92a
@@ -77,9 +80,27 @@
 /deepseek-ai-dsh-repeat-tool-reminder/model-experience/later-threshold-context-message/kv-cache-effect:
   en: f5d5f97a153f7c70
   zh: 51155536aab03002
+/deepseek-ai-dsh-repeat-tool-reminder/model-experience/consecutive-failure-context-message:
+  en: 547ce1c3b20e5d9a
+  zh: c3fe99634f923d13
+/deepseek-ai-dsh-repeat-tool-reminder/model-experience/consecutive-failure-context-message/what-the-model-sees:
+  en: bdf226623f01dfb3
+  zh: 25b6f93f607db402
+/deepseek-ai-dsh-repeat-tool-reminder/model-experience/consecutive-failure-context-message/what-the-model-sees/failure-streak-reminder:
+  en: 2000640dce981d64
+  zh: 345e497a334755d9
+/deepseek-ai-dsh-repeat-tool-reminder/model-experience/consecutive-failure-context-message/what-the-model-sees/repeated-cause-reminder:
+  en: 66f306461ca2801e
+  zh: d51a817148ce1399
+/deepseek-ai-dsh-repeat-tool-reminder/model-experience/consecutive-failure-context-message/token-effect:
+  en: fa88fad2f137d27a
+  zh: 67dbb8d315fa3acb
+/deepseek-ai-dsh-repeat-tool-reminder/model-experience/consecutive-failure-context-message/kv-cache-effect:
+  en: f5d5f97a153f7c70
+  zh: 51155536aab03002
 /deepseek-ai-dsh-repeat-tool-reminder/known-limitations-and-deferred-work:
-  en: 7c2b26d3e9e22ba4
-  zh: 0c540e6f07cc1c41
+  en: fc9a2cbf3ca5136d
+  zh: 13c3d642f5b44343
 /deepseek-ai-dsh-repeat-tool-reminder/known-limitations-and-deferred-work/dev-note:
   en: ef308dcf213685c7
   zh: 5830b6bbeea9863f
