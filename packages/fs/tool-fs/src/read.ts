@@ -70,10 +70,12 @@ export function applyReadTool(ctx: Context, caps: ReadToolCaps): void {
     name: 'read',
     guidance: {
       order: 'TOOL_READ',
-      text: 'Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.',
+      text: 'Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. '
+        + 'Use offset and limit to read a line range or continue a large file. '
+        + 'Each returned line starts with a `<line number>: ` prefix that is display-only: it is not part of the file, so never include it when writing or editing that text.',
       retirement: 'The read tool is no longer available. Its guidance no longer applies.',
     },
-    description: 'Read a UTF-8 text file and return line-numbered content.',
+    description: 'Read a UTF-8 text file and return line-numbered content; the `<line number>: ` prefix is display-only.',
     parameters: {
       file_path: { type: 'string', required: true, description: 'Path to read, resolved by the filesystem backend.' },
       offset: { type: 'number', description: '1-based first line to return. Defaults to 1.' },

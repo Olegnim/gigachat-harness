@@ -284,7 +284,10 @@ export function applyGrepTool(ctx: Context, caps: GrepToolCaps): void {
     description: 'Search file contents with a ripgrep regular expression. Returns matching lines with line numbers, grouped by file. '
       + `Returns up to ${caps.maxMatches} matches; a larger result reports where the complete match list was saved.`,
     parameters: {
-      pattern: { type: 'string', required: true, description: 'Regular expression to search for (ripgrep syntax).' },
+      pattern: {
+        type: 'string', required: true,
+        description: 'Regular expression to search for (ripgrep syntax). Escape metacharacters to match literal text, e.g. `foo\\(bar\\)`.',
+      },
       path: { type: 'string', description: 'File or directory to search. Defaults to the session workspace; a relative path resolves against it.' },
       include: { type: 'string', description: 'One glob filter for which files to search (e.g. "*.ts", "*.{js,jsx}"). Not a list; negation is not supported.' },
     },

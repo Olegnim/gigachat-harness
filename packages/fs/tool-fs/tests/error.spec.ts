@@ -31,8 +31,20 @@ describe('remediateFsError', () => {
     expect(remedied.map(error => error.cause)).toEqual(sources)
   })
 
+  it('appends the literal-match remedy to FS_EDIT_NOT_FOUND, naming the display-only line-number prefix', () => {
+    const original = new FsError('old_string was not found in "x"', 'FS_EDIT_NOT_FOUND')
+    const remedied = remediateFsError(original, 'x')
+    expect(remedied).toBeInstanceOf(FsError)
+    expect(remedied.message).toBe(
+      'old_string was not found in "x" — pass the file\'s own text: '
+        + 'if you copied it from read output, drop the leading `<line number>: ` prefix',
+    )
+    expect(remedied.code).toBe('FS_EDIT_NOT_FOUND')
+    expect(remedied.cause).toBe(original)
+  })
+
   it('leaves other FsError codes untouched', () => {
-    const original = new FsError('no match anywhere', 'FS_EDIT_NOT_FOUND')
+    const original = new FsError('no unique match anywhere', 'FS_AMBIGUOUS_EDIT')
     expect(remediateFsError(original, 'x')).toBe(original)
   })
 

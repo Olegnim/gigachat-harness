@@ -78,18 +78,26 @@ export function applyEditTool(ctx: Context, sandbox: FsSandboxController): void 
     name: 'edit',
     guidance: {
       order: 'TOOL_EDIT',
-      text: 'Read a file before editing it unless you just created or edited it in this session.',
+      text: 'Read a file before editing it unless you just created or edited it in this session. '
+        + 'Both arguments carry the file\'s own text: strip the `<line number>: ` prefix that read displays, and keep indentation exact. '
+        + 'If the edit reports that the text was not found, a copied line-number prefix is the usual cause.',
       retirement: 'The edit tool is no longer available. Its guidance no longer applies.',
     },
-    description: 'Edit an existing UTF-8 text file by replacing literal text.',
+    description: 'Edit an existing UTF-8 text file by replacing literal text. Arguments match the file\'s own text, without the `<line number>: ` prefix that read displays.',
     parameters: {
       file_path: {
         type: 'string', required: true,
         description: 'Path to edit, resolved by the filesystem backend. '
           + 'Provide `file_path` before `old_string` and `new_string` in the arguments.',
       },
-      old_string: { type: 'string', required: true, description: 'Literal text to replace.' },
-      new_string: { type: 'string', required: true, description: 'Literal replacement text. Use an empty string to delete the match.' },
+      old_string: {
+        type: 'string', required: true,
+        description: 'Literal text to replace, exactly as it appears in the file — without the `<line number>: ` prefix shown by read.',
+      },
+      new_string: {
+        type: 'string', required: true,
+        description: 'Literal replacement text, without a line-number prefix. Use an empty string to delete the match.',
+      },
       replace_all: { type: 'boolean', description: 'Replace all matches. Defaults to false; when false, old_string must appear exactly once.' },
       ...sandbox.escalationModes.length > 0 ? sandbox.schemaFields() : {},
     },
