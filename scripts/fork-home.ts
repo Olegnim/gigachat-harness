@@ -1,7 +1,7 @@
 /**
  * The Harness home this fork's source launches use.
  *
- * The installed DeepSeek Harness and this fork are two builds of one product.
+ * The installed GigaChat Harness and this fork are two builds of one product.
  * Sharing `~/.dsh` puts both on the same session store, credential file,
  * workspace list, and profile tree, so a fork experiment can rewrite state the
  * installed application owns. The packaged desktop shell already resolves its

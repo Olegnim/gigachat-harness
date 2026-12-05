@@ -16,7 +16,7 @@ export interface DesktopPaths {
  */
 export function resolveDesktopPaths(dshHome: string = resolveDshHome()): DesktopPaths {
   return {
-    // A fork-specific profile name keeps an installed DeepSeek Harness and this
+    // A fork-specific profile name keeps an installed GigaChat Harness and this
     // build off the same profile directory and lock even when they share a home.
     profile: join(dshHome, 'profiles', 'gigachat-desktop'),
     lock: join(dshHome, 'profiles', 'gigachat-desktop', 'lock'),

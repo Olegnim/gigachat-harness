@@ -2,13 +2,13 @@
 
 [English](README.md) | [中文](README.zh.md) | Русский
 
-GigaChat Harness — форк [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`0.2.3-alpha.3`) с добавленным LLM-провайдером **GigaChat** и перебрендированной десктопной оболочкой. Это agent harness (каркас для агентов): хост-процесс, Web/десктопный GUI, наборы плагинов, инструменты, сессии и адаптеры провайдеров.
+GigaChat Harness — форк [GigaChat Harness](https://github.com/deepseek-ai/deepseek-harness) (`0.2.3-alpha.3`) с добавленным LLM-провайдером **GigaChat** и перебрендированной десктопной оболочкой. Это agent harness (каркас для агентов): хост-процесс, Web/десктопный GUI, наборы плагинов, инструменты, сессии и адаптеры провайдеров.
 
 Форк сохраняет архитектуру апстрима и добавляет один пакет:
 
 - `packages/llm/llm-gigachat` — маршрут GigaChat (`provider: gigachat`) на диалекте `/v1/chat/completions`: OAuth Bearer-токены (30 минут, обновляются до истечения), SSE-стриминг, объявленные моделью вызовы функций, учёт кэшированных токенов и опциональная цепочка CA НУЦ Минцифры.
 
-Помимо этого пакета форк держит своё состояние отдельно от установленного DeepSeek Harness и записывает собственную диагностику транспорта:
+Помимо этого пакета форк держит своё состояние отдельно от установленного GigaChat Harness и записывает собственную диагностику транспорта:
 
 - свой Harness home (`%APPDATA%\GigaChat Harness\home` в Windows) и свой Electron-профиль, поэтому запуск не перезаписывает сессии, учётные данные и профиль `desktop` установленного приложения;
 - один локальный сетевой снимок на каждый сбой транспорта DeepSeek в `<home>/logs/transport-diagnostics.log`;
@@ -89,7 +89,7 @@ pnpm run start:desktop # Electron desktop shell (built, no rebuild)
 
 ## Отдельный Harness home
 
-`start:web`, `dev:web` и десктопная оболочка используют собственный home форка: `%APPDATA%\GigaChat Harness\home` в Windows, `~/Library/Application Support/GigaChat Harness/home` в macOS и `$XDG_CONFIG_HOME/GigaChat Harness/home` в Linux. Установленный DeepSeek Harness продолжает использовать `~/.dsh`, поэтому обе сборки работают рядом, не разделяя сессии, учётные данные, профили плагинов и блокировку единственного экземпляра Electron.
+`start:web`, `dev:web` и десктопная оболочка используют собственный home форка: `%APPDATA%\GigaChat Harness\home` в Windows, `~/Library/Application Support/GigaChat Harness/home` в macOS и `$XDG_CONFIG_HOME/GigaChat Harness/home` в Linux. Установленный GigaChat Harness продолжает использовать `~/.dsh`, поэтому обе сборки работают рядом, не разделяя сессии, учётные данные, профили плагинов и блокировку единственного экземпляра Electron.
 
 `DSH_HOME`, экспортируемый модел-шеллом Harness, игнорируется намеренно — он указывает на home вызывающей стороны, а не этого форка. Чтобы выбрать другой home, задайте `GIGACHAT_HARNESS_HOME`:
 

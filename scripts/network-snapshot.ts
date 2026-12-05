@@ -2,7 +2,7 @@
  * `pnpm run diagnose:network`: sample the local network state the way a failed
  * model turn sees it.
  *
- * A `TRANSPORT` failure records no cause in a released DeepSeek Harness, and the
+ * A `TRANSPORT` failure records no cause in a released GigaChat Harness, and the
  * interesting evidence — an exhausted ephemeral-port pool — is visible only in
  * the Windows system log and only for a while. This command reproduces the
  * probe the fork records automatically on a transport failure: name resolution,

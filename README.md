@@ -4,17 +4,16 @@ English | [中文](README.zh.md)
 
 Русская версия: [README.ru.md](README.ru.md).
 
-GigaChat Harness is a fork of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`0.2.3-alpha.3`) with an added **GigaChat** LLM provider and a rebranded desktop shell. It is an agent harness: a host process plus a web/desktop GUI, plugin bundles, tools, sessions, and provider adapters.
+GigaChat Harness is a fork of [GigaChat Harness](https://github.com/deepseek-ai/deepseek-harness) (`0.2.3-alpha.3`) with an added **GigaChat** LLM provider and a rebranded desktop shell. It is an agent harness: a host process plus a web/desktop GUI, plugin bundles, tools, sessions, and provider adapters.
 
 The fork keeps the upstream architecture and adds one package:
 
 - `packages/llm/llm-gigachat` — a GigaChat route (`provider: gigachat`) speaking the `/v1/chat/completions` dialect: OAuth Bearer tokens (30 min, refreshed ahead of expiry), SSE streaming, model-declared function calls, cached-token accounting, and an optional НУЦ Минцифры CA chain.
 
-Beyond that package the fork keeps its state separate from an installed DeepSeek Harness and records its own transport diagnostics:
+Beyond that package the fork keeps its state separate from an installed GigaChat Harness and records its own transport diagnostics:
 
 - its own Harness home (`%APPDATA%\GigaChat Harness\home` on Windows) and Electron profile, so launching it never rewrites the installed application's sessions, credentials, or `desktop` profile;
-- one local network snapshot per DeepSeek transport failure, written to `<home>/logs/transport-diagnostics.log`;
-- `pnpm run diagnose:network`, the same probe as a standalone command;
+- `pnpm run diagnose:network`, a standalone probe of DNS, TCP, TLS, the Windows ephemeral port pool, and recent `Tcpip` 4231/4266 events;
 - a rebranded desktop shell (`GigaChat Harness.exe`, profile `gigachat-desktop`).
 
 ## Requirements
@@ -71,7 +70,7 @@ pnpm dsh --profile headless --patch ./gigachat.patch.yml "describe this reposito
 
 ## Configure DeepSeek
 
-The fork keeps the upstream DeepSeek routes (`deepseek-official` / `deepseek-flash`). A fresh fork home carries no credential: add one in Settings → Models, or export `DEEPSEEK_API_KEY` in the launching environment. `DEEPSEEK_BASE_URL` points the routes at an OpenAI-compatible gateway.
+The upstream DeepSeek adapters stay in the workspace, but this fork mounts neither in its profiles: Settings → Models offers GigaChat only. A profile that wants a DeepSeek route adds @deepseek-ai/dsh-llm-deepseek-api-key itself and selects provider: deepseek-official; that adapter reads DEEPSEEK_API_KEY and DEEPSEEK_BASE_URL from the launching environment.
 
 <a id="run"></a><a id="run-from-source"></a>
 
@@ -91,7 +90,7 @@ pnpm run start:desktop # Electron desktop shell (built, no rebuild)
 
 ## Separate Harness home
 
-`start:web`, `dev:web`, and the desktop shell resolve this fork's own home: `%APPDATA%\GigaChat Harness\home` on Windows, `~/Library/Application Support/GigaChat Harness/home` on macOS, and `$XDG_CONFIG_HOME/GigaChat Harness/home` on Linux. An installed DeepSeek Harness keeps using `~/.dsh`, so both builds run side by side without sharing sessions, credentials, plugin profiles, or the Electron single-instance lock.
+`start:web`, `dev:web`, and the desktop shell resolve this fork's own home: `%APPDATA%\GigaChat Harness\home` on Windows, `~/Library/Application Support/GigaChat Harness/home` on macOS, and `$XDG_CONFIG_HOME/GigaChat Harness/home` on Linux. An installed GigaChat Harness keeps using `~/.dsh`, so both builds run side by side without sharing sessions, credentials, plugin profiles, or the Electron single-instance lock.
 
 `DSH_HOME` exported by a Harness model shell is ignored on purpose — it names the caller's home, not this fork's. Set `GIGACHAT_HARNESS_HOME` to choose another home:
 
@@ -101,16 +100,15 @@ $env:GIGACHAT_HARNESS_HOME = 'D:\Dev\gigachat-harness\.dsh-fork'
 
 ## Transport diagnostics
 
-`DeepSeek Messages transport failed` means the HTTP stack rejected the request before any API response: name resolution, a refused connection, a TLS failure, or an exhausted ephemeral-port pool. It is not a credential or model error — those report `MISSING_CREDENTIAL`, `RATE_LIMIT`, or `SERVER`.
+`pnpm run diagnose:network` probes the local network path: DNS, TCP, TLS, the Windows ephemeral port pool, and recent `Tcpip` 4231/4266 events. One line names each layer, so a refused connection reads as a transport failure instead of a credential or model error.
 
-The DeepSeek routes record one bounded local snapshot per outage (`transportDiagnostics: true` in the base bundle): DNS, TCP, TLS, the Windows ephemeral port pool, and recent `Tcpip` 4231/4266 events, appended to `<home>/logs/transport-diagnostics.log`. `pnpm run diagnose:network` runs the same probe on demand, including beside an installed release that records no cause:
+This fork mounts no DeepSeek adapter, so the automatic per-outage snapshots into `<home>/logs/transport-diagnostics.log` are not recorded. A profile that mounts a DeepSeek route with `transportDiagnostics: true` restores them; the standalone probe always runs:
 
 ```powershell
 pnpm run diagnose:network
-Get-Content "$env:APPDATA\GigaChat Harness\home\logs\transport-diagnostics.log" -Tail 5
 ```
 
-The one-line result names each layer (`dns=… tcp=… tls=…`), the port pool (`pool=used/16384+excl…`), and recent exhaustion events (`recent=4231@17:44:56`).
+The result names each layer (`dns=… tcp=… tls=…`), the port pool (`pool=used/16384+excl…`), and recent exhaustion events (`recent=4231@17:44:56`).
 
 ## Checks
 

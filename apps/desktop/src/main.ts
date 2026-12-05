@@ -93,7 +93,7 @@ const rendererConsole = new RendererConsoleTail()
 
 // The fork owns a separate Electron profile as well. Chromium's cache, the
 // desktop settings, and the single-instance lock all live under userData, so
-// sharing it with an installed DeepSeek Harness makes this application quit on
+// sharing it with an installed GigaChat Harness makes this application quit on
 // startup on a locked cache — the conflict seen when launching this build beside
 // the installed one. An explicit --user-data-dir from a script or smoke test
 // still wins over this default.
@@ -106,7 +106,7 @@ if (!app.commandLine.hasSwitch('user-data-dir')) {
 app.setAppLogsPath()
 
 // This fork keeps its own Harness home. Sharing `~/.dsh` with an installed
-// DeepSeek Harness would put both applications on the same `desktop` profile,
+// GigaChat Harness would put both applications on the same `desktop` profile,
 // session store, and profile lock, so two running instances corrupt each other.
 // An explicit DSH_HOME from the launching environment still wins.
 if ((process.env.DSH_HOME ?? '').trim() === '') {
@@ -428,7 +428,7 @@ async function main(): Promise<void> {
   const prepareHostEnvironment = async (): Promise<void> => {
     // The login-shell read may replace the launcher environment wholesale; this
     // fork's own Harness home must still reach every Host it spawns, otherwise
-    // it would open the installed DeepSeek Harness profile and lock.
+    // it would open the installed GigaChat Harness profile and lock.
     const resolved = await loginShell
     hostEnvironment = { ...resolved, DSH_HOME: process.env.DSH_HOME }
     console.info('desktop Harness home:', process.env.DSH_HOME)
@@ -1254,7 +1254,7 @@ async function main(): Promise<void> {
   const applicationIconPath = development ? join(app.getAppPath(), 'resources', 'icon-windows.png')
     : join(process.resourcesPath, 'icon.png')
   app.setAboutPanelOptions({
-    applicationName: 'DeepSeek Harness',
+    applicationName: 'GigaChat Harness',
     applicationVersion: app.getVersion(),
     // The release has no separate build number; omit Electron's bundle version.
     version: '',

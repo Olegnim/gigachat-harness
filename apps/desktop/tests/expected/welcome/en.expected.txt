@@ -1,6 +1,6 @@
-DeepSeek Harness
-DeepSeek Harness
-Welcome to DeepSeek Harness
+GigaChat Harness
+GigaChat Harness
+Welcome to GigaChat Harness
 Build potential. Explore intelligence.
 Sign in
 Add API Key

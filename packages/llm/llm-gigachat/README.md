@@ -1,13 +1,30 @@
+---
+description: "Route harness conversations through GigaChat over OAuth Bearer tokens."
+kind: "package-reference"
+---
+
 # @deepseek-ai/dsh-llm-gigachat
 
-GigaChat provider route for the DeepSeek Harness LLM seam.
+English | [中文](README.zh.md)
 
-The adapter speaks the provider's `/v1/chat/completions` dialect: OAuth Bearer
-authentication with a 30-minute token, streamed answers over server-sent events,
-model-declared function calls, and provider token accounting. It registers the
-`gigachat` route, so a request selects it with `provider: gigachat`.
+## Summary
 
+Provide the GigaChat chat-completions route for the harness LLM seam. The adapter registers the `gigachat` provider, resolves its OAuth client from named environment variables, streams answers over server-sent events, and maps model-declared function calls to harness tool calls. A deployment supplies the scope, the advertised catalog, and an optional НУЦ Минцифры certificate chain; no credential value is ever stored in a profile.
+
+## Table of Contents
+
+- [Use this package](#use-this-package)
+- [Understand the implementation](#understand-the-implementation)
+- [Model Experience](#model-experience)
+- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Dev Note](#dev-note)
+
+-----
+
+<a id="use-this-package"></a>
 ## Use this package
+
+The adapter speaks the provider's `/v1/chat/completions` dialect: OAuth Bearer authentication with a 30-minute token, streamed answers over server-sent events, model-declared function calls, and provider token accounting. It registers the `gigachat` route, so a request selects it with `provider: gigachat`.
 
 ```yaml
 - name: '@deepseek-ai/dsh-llm-gigachat'
@@ -18,10 +35,7 @@ model-declared function calls, and provider token accounting. It registers the
     caFile: 'C:\certs\russian-trusted-chain.pem'
 ```
 
-Both credentials are environment-variable names, not values, so a profile file
-carries no secret. `caFile` adds the НУЦ Минцифры chain on top of the platform
-roots; Node does not read the Windows certificate store, so a machine without
-that chain installed must set it (or `NODE_EXTRA_CA_CERTS`).
+Both credentials are environment-variable names, not values, so a profile file carries no secret. `caFile` adds the НУЦ Минцифры chain on top of the platform roots; Node does not read the Windows certificate store, so a machine without that chain installed must set it (or `NODE_EXTRA_CA_CERTS`).
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -39,17 +53,41 @@ that chain installed must set it (or `NODE_EXTRA_CA_CERTS`).
 
 ## Understand the implementation
 
-`serialize.ts` owns the two provider rules that dominate the mapping: the single
-system message must lead the array, and every assistant turn carrying
-`function_call` must be followed by a `function` result, or the provider rejects
-the whole request with 422. A recorded call whose result is missing from the log
-gets a placeholder result rather than failing the step.
+`serialize.ts` owns the two provider rules that dominate the mapping: the single system message must lead the array, and every assistant turn carrying `function_call` must be followed by a `function` result, or the provider rejects the whole request with 422. A recorded call whose result is missing from the log gets a placeholder result rather than failing the step.
 
-`translate.ts` owns the response direction. Text arrives as successive deltas; a
-function call arrives whole, so it becomes one complete `tool-call` block. The
-provider reports prompt tokens including cached ones and a billable total with
-the cache already subtracted, so cached tokens move into `cacheReadTokens` and
-`inputTokens` reports the uncached part.
+`translate.ts` owns the response direction. Text arrives as successive deltas; a function call arrives whole, so it becomes one complete `tool-call` block. The provider reports prompt tokens including cached ones and a billable total with the cache already subtracted, so cached tokens move into `cacheReadTokens` and `inputTokens` reports the uncached part.
+
+`oauth.ts` caches the access token per credential and endpoint generation and refreshes it ahead of its 30-minute expiry, so a turn never pays for a new token per request.
+
+## Model Experience
+
+### GigaChat request
+
+#### What the model sees
+
+The selected GigaChat model receives the harness system prompt, message history, tool schemas, and call configuration (`maxTokens`, `temperature`) without adapter-authored prompt prose. The adapter sends exactly one leading system message: several harness system blocks arrive as one joined message, because the provider rejects a system message anywhere else in the array. Every assistant turn carrying `function_call` is sent with one following `function` result; a recorded call whose result is missing from the transcript gets a placeholder result, and the transcript itself is not rewritten. Text and tool calls from prior turns are replayed verbatim.
+
+#### Token effect
+
+Provider tokenization governs exact text input. The provider reports the prompt total including cached tokens and a billable total that already subtracts them; the adapter moves the difference into cache-read usage, so a turn reports the uncached part as input and never double-counts a reused prefix. Generated tokens follow the request's `maxTokens` and `temperature`.
+
+#### KV Cache effect
+
+An unchanged assembled prefix is eligible for provider-side cache reuse, and the adapter reports the reuse in usage. Any change to the model route, system message, tool schemas, or history may prevent reuse from the first affected token. The OAuth token is refreshed ahead of expiry and is not part of the cached prefix, so an expiry between turns costs no cache.
+
+### GigaChat response
+
+#### What the model sees
+
+Text deltas become successive text chunks; a function call arrives whole and becomes one complete `tool-call` block. A stream that ends without a finish reason surfaces as an incomplete answer rather than a silently truncated one.
+
+#### Token effect
+
+Generated tokens follow the request's `maxTokens` and `temperature`; only loop-retained blocks affect later input.
+
+#### KV Cache effect
+
+Loop-retained response blocks append to the next request and preserve its earlier reusable prefix; dropped blocks have no later cache effect. Changing the provider or model selects a different cache domain.
 
 ## Known Limitations and Deferred Work
 
@@ -58,3 +96,7 @@ the cache already subtracted, so cached tokens move into `cacheReadTokens` and
 - **No image, file, or audio input** — `attachments` and `/files` are not wired; models advertise text input only.
 - **`stop` sequences are dropped** — the v1 request schema has no field for them.
 - **No idle watchdog yet** — `streamIdleTimeoutMs` is validated but not enforced; a stalled socket ends only through caller cancellation.
+
+### Dev Note
+
+The route exists so the harness can run against a domestically hosted model without a second adapter layer; it deliberately reuses the harness LLM seam's request and event vocabulary rather than introducing provider-specific blocks. The catalog is deployment configuration, not code: a machine advertises the models its tariff actually serves.

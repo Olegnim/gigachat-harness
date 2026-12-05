@@ -4,17 +4,16 @@
 
 俄语版本：[README.ru.md](README.ru.md)。
 
-GigaChat Harness 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`0.2.3-alpha.3`）的分支，新增了 **GigaChat** LLM 提供方，并重做了桌面外壳。它是一个 agent harness（智能体框架）：包含宿主进程与 Web/桌面 GUI、插件组合包、工具、会话以及提供方适配器。
+GigaChat Harness 是 [GigaChat Harness](https://github.com/deepseek-ai/deepseek-harness)（`0.2.3-alpha.3`）的分支，新增了 **GigaChat** LLM 提供方，并重做了桌面外壳。它是一个 agent harness（智能体框架）：包含宿主进程与 Web/桌面 GUI、插件组合包、工具、会话以及提供方适配器。
 
 本分支保留上游架构，并新增一个包：
 
 - `packages/llm/llm-gigachat` — GigaChat 路由（`provider: gigachat`），使用 `/v1/chat/completions` 协议：OAuth Bearer 令牌（30 分钟，提前刷新）、SSE 流式输出、模型声明的函数调用、缓存 token 计数，以及可选的 НУЦ Минцифры CA 证书链。
 
-在该包之外，本分支还把自身状态与已安装的 DeepSeek Harness 隔离，并记录自己的传输诊断：
+在该包之外，本分支还把自身状态与已安装的 GigaChat Harness 隔离，并记录自己的传输诊断：
 
 - 独立的 Harness home（Windows 上为 `%APPDATA%\GigaChat Harness\home`）与独立的 Electron profile，因此启动它不会改写已安装应用的会话、凭据或 `desktop` profile；
-- DeepSeek 传输失败时记录一次本地网络快照，写入 `<home>/logs/transport-diagnostics.log`；
-- `pnpm run diagnose:network`，把同一探测做成独立命令；
+- `pnpm run diagnose:network`，把 DNS、TCP、TLS、Windows 临时端口池与最近的 `Tcpip` 4231/4266 事件探测做成独立命令；
 - 重做过的桌面外壳（`GigaChat Harness.exe`，profile 为 `gigachat-desktop`）。
 
 ## 环境要求
@@ -91,7 +90,7 @@ pnpm run start:desktop # Electron desktop shell (built, no rebuild)
 
 ## 独立 Harness home
 
-`start:web`、`dev:web` 与桌面外壳都会解析本分支自己的 home：Windows 上为 `%APPDATA%\GigaChat Harness\home`，macOS 上为 `~/Library/Application Support/GigaChat Harness/home`，Linux 上为 `$XDG_CONFIG_HOME/GigaChat Harness/home`。已安装的 DeepSeek Harness 继续使用 `~/.dsh`，因此两种构建可以并排运行，而不共享会话、凭据、插件 profile 或 Electron 单实例锁。
+`start:web`、`dev:web` 与桌面外壳都会解析本分支自己的 home：Windows 上为 `%APPDATA%\GigaChat Harness\home`，macOS 上为 `~/Library/Application Support/GigaChat Harness/home`，Linux 上为 `$XDG_CONFIG_HOME/GigaChat Harness/home`。已安装的 GigaChat Harness 继续使用 `~/.dsh`，因此两种构建可以并排运行，而不共享会话、凭据、插件 profile 或 Electron 单实例锁。
 
 模型 shell 导出的 `DSH_HOME` 会被有意忽略 — 它指向调用方自己的 home，而不是本分支的 home。要选择其他 home，请设置 `GIGACHAT_HARNESS_HOME`：
 
@@ -101,16 +100,15 @@ $env:GIGACHAT_HARNESS_HOME = 'D:\Dev\gigachat-harness\.dsh-fork'
 
 ## 传输诊断
 
-`DeepSeek Messages transport failed` 表示 HTTP 栈在任何 API 响应之前就拒绝了请求：域名解析、连接被拒、TLS 失败，或临时端口池耗尽。它不是凭据或模型错误 — 那类问题会报告 `MISSING_CREDENTIAL`、`RATE_LIMIT` 或 `SERVER`。
+`pnpm run diagnose:network` 探测本地网络路径：DNS、TCP、TLS、Windows 临时端口池，以及最近的 `Tcpip` 4231/4266 事件。一行输出会列出每一层，因此连接被拒会显示为传输故障，而不是凭据或模型错误。
 
-DeepSeek 路由会为每次中断记录一次有界的本地快照（基础组合包中的 `transportDiagnostics: true`）：DNS、TCP、TLS、Windows 临时端口池，以及最近的 `Tcpip` 4231/4266 事件，追加到 `<home>/logs/transport-diagnostics.log`。`pnpm run diagnose:network` 可按需运行同一探测，也适用于不记录原因的已安装版本：
+本分支不挂载任何 DeepSeek 适配器，因此不会自动把每次中断的快照写入 `<home>/logs/transport-diagnostics.log`。挂载带 `transportDiagnostics: true` 的 DeepSeek 路由的 profile 会恢复该记录；独立探测始终可用：
 
 ```powershell
 pnpm run diagnose:network
-Get-Content "$env:APPDATA\GigaChat Harness\home\logs\transport-diagnostics.log" -Tail 5
 ```
 
-单行结果会列出每一层（`dns=… tcp=… tls=…`）、端口池（`pool=used/16384+excl…`）以及最近的耗尽事件（`recent=4231@17:44:56`）。
+结果会列出每一层（`dns=… tcp=… tls=…`）、端口池（`pool=used/16384+excl…`）以及最近的耗尽事件（`recent=4231@17:44:56`）。
 
 ## 检查
 

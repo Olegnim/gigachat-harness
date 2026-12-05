@@ -1,0 +1,55 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/llm/llm-gigachat/README.md
+/:
+  en: 2a4e33bfbba41456
+  zh: 461b8321a5dea5e9
+/deepseek-ai-dsh-llm-gigachat:
+  en: 23c1812096f76ee6
+  zh: 47a22d85346758c6
+/deepseek-ai-dsh-llm-gigachat/summary:
+  en: 451cce52a0ed70ad
+  zh: 5e12ce2d5961dd89
+/deepseek-ai-dsh-llm-gigachat/table-of-contents:
+  en: 76368b6b1da79c80
+  zh: dd1701fdf65686ba
+/deepseek-ai-dsh-llm-gigachat/use-this-package:
+  en: b35ba2c600af4138
+  zh: 826dc72d73c6c964
+/deepseek-ai-dsh-llm-gigachat/understand-the-implementation:
+  en: 92cc4d2f3498316a
+  zh: 71e38926e51e14ce
+/deepseek-ai-dsh-llm-gigachat/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-llm-gigachat/model-experience/gigachat-request:
+  en: 3cbb964fbb312714
+  zh: 2b2f86453e065ad9
+/deepseek-ai-dsh-llm-gigachat/model-experience/gigachat-request/what-the-model-sees:
+  en: bab7ceac0f838ae3
+  zh: 245ce77db3727d11
+/deepseek-ai-dsh-llm-gigachat/model-experience/gigachat-request/token-effect:
+  en: cc6f6e3412f6a6fc
+  zh: 004b57d695e5097a
+/deepseek-ai-dsh-llm-gigachat/model-experience/gigachat-request/kv-cache-effect:
+  en: 2a5ec981bc74a1d0
+  zh: 53760b6e3eadb6ab
+/deepseek-ai-dsh-llm-gigachat/model-experience/gigachat-response:
+  en: 48d5c57dcc03f48d
+  zh: 4e23c85a57165636
+/deepseek-ai-dsh-llm-gigachat/model-experience/gigachat-response/what-the-model-sees:
+  en: eb035e29167ae412
+  zh: 28d88a6a423cd12c
+/deepseek-ai-dsh-llm-gigachat/model-experience/gigachat-response/token-effect:
+  en: 999eca18ed25c227
+  zh: 120fdab6616b0912
+/deepseek-ai-dsh-llm-gigachat/model-experience/gigachat-response/kv-cache-effect:
+  en: ddfbea043596878d
+  zh: 27471b8fe91aacdb
+/deepseek-ai-dsh-llm-gigachat/known-limitations-and-deferred-work:
+  en: bff8f5272efebffb
+  zh: 9dd34c01fc4b543c
+/deepseek-ai-dsh-llm-gigachat/known-limitations-and-deferred-work/dev-note:
+  en: 6159534c68ef178a
+  zh: eda15ea324207c5b

@@ -49,6 +49,14 @@ describe('dsh-base bundle', () => {
     expect(manifest.dependencies).toHaveProperty('@deepseek-ai/dsh-web-fetch-http')
     expect(manifest.dependencies).toHaveProperty('@deepseek-ai/dsh-web-deepseek-api')
     expect(manifest.dependencies).toHaveProperty('@deepseek-ai/dsh-web-search-deepseek')
+    // GigaChat is the only model route: no DeepSeek adapter is mounted, and the
+    // default selection names the GigaChat route.
+    expect(rows.filter(row => row.id === 'llm-deepseek' || row.id === 'llm-deepseek-account')).toHaveLength(0)
+    expect(rows.filter(row => row.id === 'llm-gigachat')).toHaveLength(1)
+    expect(rows.find(row => row.id === 'agent-default-model')?.config).toEqual({
+      provider: 'gigachat',
+      model: 'GigaChat-3-Pro',
+    })
   })
 
   it('gates each shell stack by platform with a symmetric disabled expression', () => {

@@ -95,8 +95,8 @@
     - id: agent-default-model
       name: '@deepseek-ai/dsh-agent-default-model'
       config:
-        provider: deepseek-official
-        model: deepseek-flash
+        provider: gigachat
+        model: GigaChat-3-Pro
 
     - id: jobs
       name: '@deepseek-ai/dsh-jobs-local'
@@ -564,42 +564,6 @@
     - id: fs-sandbox
       name: '@deepseek-ai/dsh-fs-sandbox'
 
-    # The native DeepSeek adapter. No key or endpoint is inlined: both resolve per
-    # request from the `llm-deepseek:` settings section over this entry, with the
-    # key coming from the credential store below. Thinking defaults are a deployment
-    # choice.
-    - id: llm-deepseek
-      name: '@deepseek-ai/dsh-llm-deepseek-api-key'
-      config:
-        # A desktop turn used to die after ~16 s of retries while the machine's
-        # network stack refused every connection for a couple of minutes (see
-        # docs/incident-2026-12-05-transport.md). Eight retries under a 30 s
-        # ceiling ride out a ~2-minute outage and still fail in bounded time;
-        # every scheduled retry is already recorded in the transcript.
-        retryPolicy:
-          mode: normal
-          maxRetries: 8
-          backoff:
-            initialDelayMs: 1000
-            maxDelayMs: 30000
-        # One line per outage in <home>/logs/transport-diagnostics.log: DNS, TCP,
-        # TLS, the Windows ephemeral port pool, and recent Tcpip 4231/4266
-        # events. A local refusal then names itself instead of looking like a
-        # credential problem.
-        transportDiagnostics: true
-
-    - id: llm-deepseek-account
-      name: '@deepseek-ai/dsh-llm-deepseek-account'
-      config:
-        # The same policy: either route can serve deepseek-official, so both must
-        # survive the same outage, and a route without a policy keeps the 5-retry
-        # default that fails the turn.
-        retryPolicy:
-          mode: normal
-          maxRetries: 8
-          backoff:
-            initialDelayMs: 1000
-            maxDelayMs: 30000
-        # Same diagnostics on the account route; either one can serve the same
-        # model, so an outage must leave the same evidence whichever is mounted.
-        transportDiagnostics: true
+    # GigaChat is the only model route this bundle mounts. The fork keeps the
+    # upstream DeepSeek adapters in the workspace, but a profile built here
+    # offers no DeepSeek provider in Settings -> Models.
