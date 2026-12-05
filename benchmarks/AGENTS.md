@@ -2,6 +2,8 @@
 
 This tree owns required, repository-level performance gates whose measured user path crosses package ownership. Package-local diagnostics remain beside their owners and use the `.perf.ts` suffix instead of joining `test:bench`.
 
+`capability/` is the on-demand capability evaluation of the shipped agent composition, not a performance gate and not part of `test:bench`. A task is a prompt plus seeded files, a deterministic verifier, and a reference solution under `capability/tasks/<name>/`; `--check` proves every task is decidable without a model and belongs in review, while `--run` drives the headless profile and needs real credentials. Verifiers inspect the workspace state only — never a model's prose, never an LLM judge — and results are comparable only within one `TASK_SET` revision.
+
 - Organize benchmarks by measured user path, one directory per path. Do not mirror the package tree.
 - Host cases use `*.bench.ts`; Client-face cases use `*.bench.client.ts`. Worker, fixture, and support modules do not carry a benchmark suffix.
 - The private `@deepseek-ai/dsh-benchmarks` workspace owns benchmark-only dependencies. `test:bench` builds workspace libraries and `benchmarks/.dsh-build/` workers before Vitest orchestration. Timed CPU work runs in those workers under plain Node, without a TypeScript loader; runtime package imports must resolve to built `lib/` entries.
