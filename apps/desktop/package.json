@@ -5,7 +5,7 @@
     "private":  true,
     "license":  "MIT",
     "author":  {
-                   "name":  "GigaChat Harness contributors"
+                   "name":  "Oleg S"
                },
     "type":  "module",
     "main":  "lib/main.js",

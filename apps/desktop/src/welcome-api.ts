@@ -67,9 +67,15 @@ export interface WelcomeAuthentication {
 
 /**
  * Decide whether a startup or sign-out requires the welcome entry.
+ *
+ * This fork has no account onboarding: GigaChat authenticates with the OAuth
+ * client named by `GIGACHAT_CLIENT_ID` and `GIGACHAT_CLIENT_SECRET`, which a
+ * profile or the launching environment supplies. There is no in-app key form to
+ * offer, so the workspace opens directly.
  * @param authentication - current account and independently stored API-key facts.
- * @returns true only when neither authentication route is configured.
+ * @returns always false; the welcome entry is not part of this product.
  */
 export function needsWelcome(authentication: WelcomeAuthentication): boolean {
-  return !authentication.loggedIn && !authentication.hasApiKey
+  void authentication
+  return false
 }

@@ -51,7 +51,7 @@ describe('installer preparation preserves application dependencies', () => {
         metadata: { value: metadata },
       })
       const appInfo = new AppInfo(metadataPackager, undefined)
-      expect(appInfo.companyName).toBe('GigaChat Harness contributors')
+      expect(appInfo.companyName).toBe('Oleg S')
       expect(appInfo.copyright).toBe(`Copyright © ${new Date().getFullYear()} GigaChat Harness`)
       if (platform === 'win32') {
         expect(expandMacro(config.nsis.uninstallDisplayName, null, appInfo, {}, false)).toBe('GigaChat Harness')
