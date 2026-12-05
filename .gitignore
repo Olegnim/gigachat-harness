@@ -61,6 +61,9 @@ native/system/test/bin/
 tools/appdata/
 sandbox/home-test/
 
+# Local scratch scripts (e.g. throwaway .tmp-*.mjs probes).
+.tmp-*
+
 # Node heap snapshots and fatal-error reports that the source launchers write to the repository root.
 /Heap.*.heapsnapshot
 /report.*.json
