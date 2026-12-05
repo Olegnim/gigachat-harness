@@ -1,6 +1,6 @@
 /** Direct Messages transport with one cancellable lifecycle per model request. */
 
-import { attributionHeaders, LlmAdapter, LlmError } from '@deepseek-ai/dsh-llm'
+import { attributionHeaders, describeTransportCause, LlmAdapter, LlmError } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, ImageAttachmentAccessResolver, PreparedAdapterCall, StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { DeepSeekLlmApiExtensionRequest, DeepSeekLlmApiJson } from '@deepseek-ai/dsh-deepseek-llm-api-extensions'
 import { idleWatchdog, timeoutOf } from '@deepseek-ai/dsh-timeout'
@@ -17,6 +17,12 @@ import { translate } from './translate.ts'
 import { providerError, providerErrorDetail } from './transport.ts'
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import { resolveRequestImageTarget } from './request-pricing.ts'
+
+/** Carry a readable cause chain beside the failure, when the stack left one. */
+function transportDiagnostic(error: unknown): { diagnostic?: string } {
+  const diagnostic = describeTransportCause(error)
+  return diagnostic === undefined ? {} : { diagnostic }
+}
 
 /** DeepSeek provider using Messages content and native thinking replay. */
 export class DeepSeekAdapter<C extends Connection = Connection> extends LlmAdapter {
@@ -82,7 +88,12 @@ export class DeepSeekAdapter<C extends Connection = Connection> extends LlmAdapt
       if (timeoutOf(watchdog.signal, 'MESSAGES_IDLE') !== undefined) throw new LlmError('DeepSeek Messages stream idle timeout', 'TIMEOUT', { cause: error })
       if (options.signal?.aborted) throw new LlmError('DeepSeek Messages request aborted', 'ABORTED', { cause: error })
       if (error instanceof LlmError) throw error
-      throw new LlmError('DeepSeek Messages transport failed', 'TRANSPORT', { cause: error })
+      // The message names the provider, not the layer: keep the errno chain so a
+      // recorded outage stays diagnosable (DNS vs. refused port vs. TLS).
+      throw new LlmError('DeepSeek Messages transport failed', 'TRANSPORT', {
+        cause: error,
+        ...transportDiagnostic(error),
+      })
     } finally {
       consumer.abort()
       // The abort above owns the socket teardown. A demand the deadline abandoned

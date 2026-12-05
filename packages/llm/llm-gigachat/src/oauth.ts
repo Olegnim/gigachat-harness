@@ -9,7 +9,6 @@
 import { randomUUID } from 'node:crypto'
 import { LlmError } from '@deepseek-ai/dsh-llm'
 import type { BuiltinLlmFailureCode } from '@deepseek-ai/dsh-llm'
-import { fetch, type Dispatcher } from 'undici'
 
 /** Facts one token request needs. */
 export interface OAuthSettings {
@@ -59,11 +58,6 @@ export class TokenSource {
   private cached: AccessToken | undefined
   private pending: Promise<AccessToken> | undefined
 
-  /**
-   * @param dispatcher - transport carrying the trusted certificate chain, or undefined for the default agent.
-   */
-  constructor(private readonly dispatcher: () => Dispatcher | undefined) {}
-
   /** Resolve a currently valid token, acquiring one when the cache is empty or near expiry.
    * @param settings - endpoint, scope, and client facts of this generation.
    * @param signal - caller cancellation for the acquisition this call may start.
@@ -88,7 +82,6 @@ export class TokenSource {
    */
   private async request(settings: OAuthSettings, signal?: AbortSignal): Promise<AccessToken> {
     const basic = Buffer.from(`${settings.clientId}:${settings.clientSecret}`, 'utf8').toString('base64')
-    const dispatcher = this.dispatcher()
     let response
     try {
       response = await fetch(settings.oauthURL, {
@@ -101,7 +94,6 @@ export class TokenSource {
         },
         body: new URLSearchParams({ scope: settings.scope }).toString(),
         ...signal === undefined ? {} : { signal },
-        ...dispatcher === undefined ? {} : { dispatcher },
       })
     } catch (error) {
       if (signal?.aborted === true) throw new LlmError('GigaChat token request aborted', 'ABORTED', { cause: error })

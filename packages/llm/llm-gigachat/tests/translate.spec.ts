@@ -19,9 +19,9 @@ describe('translate', () => {
   it('streams text and closes the block before usage and finish', async () => {
     const chunks = await run([
       { choices: [{ index: 0, delta: { role: 'assistant', content: 'При' } }] },
-      { choices: [{ index: 0, delta: { content: 'вет' } }] },
+      { choices: [{ index: 0, delta: { role: 'assistant', content: 'вет' } }] },
       {
-        choices: [{ index: 0, delta: { content: '' }, finish_reason: 'stop' }],
+        choices: [{ index: 0, delta: { role: 'assistant', content: '' }, finish_reason: 'stop' }],
         usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12, precached_prompt_tokens: 0 },
       },
     ])
@@ -74,7 +74,7 @@ describe('translate', () => {
   })
 
   it('finishes cleanly when the stream ends without a reason', async () => {
-    const chunks = await run([{ choices: [{ index: 0, delta: { content: 'ok' } }] }])
+    const chunks = await run([{ choices: [{ index: 0, delta: { role: 'assistant', content: 'ok' } }] }])
     expect(chunks.at(-1)).toEqual({ type: 'finish', reason: { kind: 'stop' } })
   })
 })

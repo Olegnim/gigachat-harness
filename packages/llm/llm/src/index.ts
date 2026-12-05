@@ -53,6 +53,7 @@ export {
   createSystemMessage, createToolResultMessage, createUserMessage, freezeMessage,
 } from './message.ts'
 export * from './retry-policy.ts'
+export { describeTransportCause } from './transport-failure.ts'
 export { BlockAssembler } from './assembler.ts'
 export { callConfigEquals, isAgentLoopRequest, markAgentLoopRequest } from './call-config.ts'
 export type { ConfigureCall, LlmCallConfig, LlmCallConfigAdapterDefaults, LlmCallControls } from './call-config.ts'
@@ -90,6 +91,8 @@ export interface LlmErrorOptions extends ErrorOptions {
   requestId?: ProviderRequestId
   /** Positive count of additional oldest retained image occurrences to offload; only with `IMAGE_OFFLOAD_REQUIRED`. */
   offloadImages?: number
+  /** Non-empty provider-neutral transport diagnosis; see {@link describeTransportCause}. */
+  diagnostic?: string
 }
 
 /**
@@ -123,6 +126,10 @@ export class LlmError extends HarnessError {
       && (typeof options.requestId !== 'string' || options.requestId.length === 0)) {
       throw new Error('LlmError requestId must be a non-empty string')
     }
+    if (options?.diagnostic !== undefined
+      && (typeof options.diagnostic !== 'string' || options.diagnostic.length === 0)) {
+      throw new Error('LlmError diagnostic must be a non-empty string')
+    }
     super(message, code, options)
     this.name = 'LlmError'
     this.failure = Object.freeze({
@@ -132,6 +139,7 @@ export class LlmError extends HarnessError {
       ...options?.providerRetryAfterMs === undefined ? {} : { providerRetryAfterMs: options.providerRetryAfterMs },
       ...options?.requestId === undefined ? {} : { requestId: options.requestId },
       ...options?.offloadImages === undefined ? {} : { offloadImages: options.offloadImages },
+      ...options?.diagnostic === undefined ? {} : { diagnostic: options.diagnostic },
     })
   }
 

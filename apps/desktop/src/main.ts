@@ -91,9 +91,28 @@ let backendReady = false
 /** Error-level console output of the primary window, attached to crash reports. */
 const rendererConsole = new RendererConsoleTail()
 
+// The fork owns a separate Electron profile as well. Chromium's cache, the
+// desktop settings, and the single-instance lock all live under userData, so
+// sharing it with an installed DeepSeek Harness makes this application quit on
+// startup on a locked cache — the conflict seen when launching this build beside
+// the installed one. An explicit --user-data-dir from a script or smoke test
+// still wins over this default.
+if (!app.commandLine.hasSwitch('user-data-dir')) {
+  app.setPath('userData', join(app.getPath('appData'), 'GigaChat Harness', 'user-data'))
+}
+
 // Platform-conventional logs directory (macOS ~/Library/Logs/<name>, otherwise under userData);
 // set before ready so the first fatal report already resolves under it.
 app.setAppLogsPath()
+
+// This fork keeps its own Harness home. Sharing `~/.dsh` with an installed
+// DeepSeek Harness would put both applications on the same `desktop` profile,
+// session store, and profile lock, so two running instances corrupt each other.
+// An explicit DSH_HOME from the launching environment still wins.
+if ((process.env.DSH_HOME ?? '').trim() === '') {
+  process.env.DSH_HOME = join(app.getPath('appData'), 'GigaChat Harness', 'home')
+  console.info('desktop Harness home:', process.env.DSH_HOME)
+}
 
 function currentDesktopLocale(): ReturnType<typeof resolveDesktopLocale> {
   return resolveDesktopLocale(windowsLanguage ?? app.getLocale())
@@ -406,7 +425,14 @@ async function main(): Promise<void> {
     return result.environment
   })
   let hostEnvironment: NodeJS.ProcessEnv = process.env
-  const prepareHostEnvironment = async (): Promise<void> => { hostEnvironment = await loginShell }
+  const prepareHostEnvironment = async (): Promise<void> => {
+    // The login-shell read may replace the launcher environment wholesale; this
+    // fork's own Harness home must still reach every Host it spawns, otherwise
+    // it would open the installed DeepSeek Harness profile and lock.
+    const resolved = await loginShell
+    hostEnvironment = { ...resolved, DSH_HOME: process.env.DSH_HOME }
+    console.info('desktop Harness home:', process.env.DSH_HOME)
+  }
   let quitting = false
   let startup: Promise<void> | undefined
   let workspaceRecovery: Promise<void> | undefined

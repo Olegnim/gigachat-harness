@@ -37,6 +37,11 @@
     - id: deepseek-llm-api-extensions
       name: '@deepseek-ai/dsh-deepseek-llm-api-extensions'
 
+    # The GigaChat route ships mounted; a profile patch supplies its caFile,
+    # catalog, and the default model that selects it.
+    - id: llm-gigachat
+      name: '@deepseek-ai/dsh-llm-gigachat'
+
     - id: session
       name: '@deepseek-ai/dsh-session'
 
@@ -565,6 +570,28 @@
     # choice.
     - id: llm-deepseek
       name: '@deepseek-ai/dsh-llm-deepseek-api-key'
+      config:
+        # A desktop turn used to die after ~16 s of retries while the machine's
+        # network stack refused every connection for a couple of minutes (see
+        # docs/incident-2026-12-05-transport.md). Eight retries under a 30 s
+        # ceiling ride out a ~2-minute outage and still fail in bounded time;
+        # every scheduled retry is already recorded in the transcript.
+        retryPolicy:
+          mode: normal
+          maxRetries: 8
+          backoff:
+            initialDelayMs: 1000
+            maxDelayMs: 30000
 
     - id: llm-deepseek-account
       name: '@deepseek-ai/dsh-llm-deepseek-account'
+      config:
+        # The same policy: either route can serve deepseek-official, so both must
+        # survive the same outage, and a route without a policy keeps the 5-retry
+        # default that fails the turn.
+        retryPolicy:
+          mode: normal
+          maxRetries: 8
+          backoff:
+            initialDelayMs: 1000
+            maxDelayMs: 30000

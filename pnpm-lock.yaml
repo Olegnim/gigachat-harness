@@ -2749,6 +2749,9 @@ importers:
       '@deepseek-ai/dsh-llm-deepseek-api-key':
         specifier: workspace:*
         version: link:../../llm/llm-deepseek-api-key
+      '@deepseek-ai/dsh-llm-gigachat':
+        specifier: workspace:*
+        version: link:../../llm/llm-gigachat
       '@deepseek-ai/dsh-llm-pi-ai':
         specifier: workspace:*
         version: link:../../llm/llm-pi-ai
@@ -16387,9 +16390,6 @@ importers:
       eventsource-parser:
         specifier: ^3.1.0
         version: 3.1.0
-      undici:
-        specifier: 7.30.2
-        version: 7.30.2
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:~

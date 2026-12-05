@@ -1,7 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeLlmFailure } from '../src/adapter-failure.ts'
+import { LlmError } from '../src/index.ts'
 
 describe('adapter failure normalization', () => {
+  it('detaches a transport diagnostic and drops an empty one', () => {
+    const carried = normalizeLlmFailure(new LlmError('transport failed', 'TRANSPORT', {
+      diagnostic: 'Error: getaddrinfo EAI_AGAIN api.deepseek.com [errno=-3001]',
+    }))
+    expect(carried).toMatchObject({
+      code: 'TRANSPORT',
+      diagnostic: 'Error: getaddrinfo EAI_AGAIN api.deepseek.com [errno=-3001]',
+    })
+
+    // A foreign failure carrying a blank diagnosis is not a usable snapshot:
+    // the normalization falls back to the live error's own message and code.
+    const foreign = Object.assign(new Error('provider failed'), {
+      failure: { message: 'provider failed', code: 'FOREIGN', diagnostic: '' },
+      code: 'FOREIGN',
+    })
+    expect(normalizeLlmFailure(foreign)).toEqual({ message: 'provider failed', code: 'UNKNOWN' })
+  })
+
   it('contains hostile non-Error coercion', () => {
     const thrown = { [Symbol.toPrimitive]: () => { throw new Error('coercion failed') } }
     expect(normalizeLlmFailure(thrown)).toEqual({ message: 'LLM adapter failed', code: 'UNKNOWN' })

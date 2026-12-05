@@ -63,6 +63,13 @@ export interface LlmFailure {
    * selected occurrences in an `image/offload` event and retries the step.
    */
   readonly offloadImages?: number
+  /**
+   * Provider-neutral transport diagnosis, when the adapter could attribute the
+   * failure to a concrete cause: the errno/code chain of the underlying
+   * exception. Recorded beside the failure so an outage stays diagnosable after
+   * the fact; absent when nothing in the chain was readable.
+   */
+  readonly diagnostic?: string
 }
 
 /** Plain text visible to the end user. */

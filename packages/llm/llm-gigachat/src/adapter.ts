@@ -2,9 +2,8 @@
 
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { Agent, fetch } from 'undici'
-import type { Dispatcher } from 'undici'
-import { attributionHeaders, LlmAdapter, LlmError } from '@deepseek-ai/dsh-llm'
+import { getCACertificates, setDefaultCACertificates } from 'node:tls'
+import { attributionHeaders, describeTransportCause, LlmAdapter, LlmError } from '@deepseek-ai/dsh-llm'
 import type {
   GenerateOptions, LlmModelInfo, LlmResolvedModelInfo, PreparedAdapterCall, StreamChunk,
 } from '@deepseek-ai/dsh-llm'
@@ -14,6 +13,12 @@ import { parseSse } from './sse.ts'
 import { serialize } from './serialize.ts'
 import { translate } from './translate.ts'
 import { providerError } from './transport.ts'
+
+/** Carry a readable cause chain beside the failure, when the stack left one. */
+function transportDiagnostic(error: unknown): { diagnostic?: string } {
+  const diagnostic = describeTransportCause(error)
+  return diagnostic === undefined ? {} : { diagnostic }
+}
 
 /** Read the client credential this generation names.
  * @param resolved - deployment facts of this generation.
@@ -34,9 +39,9 @@ function credentials(resolved: ResolvedOptions): { clientId: string; clientSecre
 
 /** Provider adapter over the v1 chat-completions dialect. */
 export class GigaChatAdapter extends LlmAdapter {
-  private readonly tokens = new TokenSource(() => this.dispatcher())
-  private dispatcherAgent: Dispatcher | undefined
-  private dispatcherKey: string | undefined
+  private readonly tokens = new TokenSource()
+  /** Trust bundle already merged into the process-wide CA defaults. */
+  private trusted: string | undefined
 
   /**
    * @param resolved - reads the current deployment facts; re-read once per operation.
@@ -45,20 +50,25 @@ export class GigaChatAdapter extends LlmAdapter {
     super()
   }
 
-  /** Transport carrying the trusted certificate chain, rebuilt when `caFile` changes. */
-  private dispatcher(): Dispatcher | undefined {
+  /** Merge the deployment's certificate chain into the process-wide TLS roots, once per file.
+   *
+   * Node does not read the Windows certificate store, and the НУЦ Минцифры chain is
+   * not in its bundled roots, so a deployment that supplies `caFile` extends the
+   * defaults here. The change is additive and process-wide, which is what every
+   * GigaChat endpoint in this deployment needs.
+   */
+  private trust(): void {
     const caFile = this.resolved().caFile
-    if (caFile === undefined) return undefined
-    if (this.dispatcherAgent !== undefined && this.dispatcherKey === caFile) return this.dispatcherAgent
-    let ca: string
+    if (caFile === undefined || this.trusted === caFile) return
+    let pem: string
     try {
-      ca = readFileSync(caFile, 'utf8')
+      pem = readFileSync(caFile, 'utf8')
     } catch (error) {
       throw new LlmError(`llm-gigachat: cannot read caFile ${caFile}`, 'INVALID_REQUEST', { cause: error })
     }
-    this.dispatcherAgent = new Agent({ connect: { ca } })
-    this.dispatcherKey = caFile
-    return this.dispatcherAgent
+    const extra = pem.split(/(?=-----BEGIN CERTIFICATE-----)/u).map(part => part.trim()).filter(part => part.length > 0)
+    setDefaultCACertificates([...getCACertificates('default'), ...extra])
+    this.trusted = caFile
   }
 
   /** Resolve one model entry, falling back to configured capacities for an unlisted id. */
@@ -111,7 +121,7 @@ export class GigaChatAdapter extends LlmAdapter {
   private async *generate(options: GenerateOptions<string>): AsyncGenerator<StreamChunk> {
     const resolved = this.resolved()
     const model = this.entry(options.model)
-    const dispatcher = this.dispatcher()
+    this.trust()
     const client = credentials(resolved)
     const token = await this.tokens.token({
       oauthURL: resolved.oauthURL,
@@ -135,13 +145,17 @@ export class GigaChatAdapter extends LlmAdapter {
         },
         body: JSON.stringify(body),
         ...options.signal === undefined ? {} : { signal: options.signal },
-        ...dispatcher === undefined ? {} : { dispatcher },
       })
     } catch (error) {
       if (options.signal?.aborted === true) {
         throw new LlmError('GigaChat request aborted', 'ABORTED', { cause: error })
       }
-      throw new LlmError('GigaChat request failed before a response arrived', 'TRANSPORT', { cause: error })
+      // The message names the provider, not the layer: keep the errno chain so a
+      // recorded outage stays diagnosable (DNS vs. refused port vs. TLS).
+      throw new LlmError('GigaChat request failed before a response arrived', 'TRANSPORT', {
+        cause: error,
+        ...transportDiagnostic(error),
+      })
     }
 
     if (!response.ok) {

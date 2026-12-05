@@ -1655,6 +1655,12 @@ describe('DeepSeekAdapter against a mock server', () => {
         for await (const _chunk of adapter.stream({ provider: 'deepseek-official', model: 'm', messages: [] })) { /* drain */ }
       }
       await expect(drain()).rejects.toMatchObject({ code: 'TRANSPORT', cause })
+      // The cause chain travels with the failure: this is what a recorded
+      // outage shows the next time it has to be diagnosed.
+      await expect(drain()).rejects.toMatchObject({
+        code: 'TRANSPORT',
+        failure: { diagnostic: 'TypeError: connection refused' },
+      })
     } finally {
       fetchSpy.mockRestore()
     }

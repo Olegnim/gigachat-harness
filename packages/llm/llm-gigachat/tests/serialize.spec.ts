@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createAssistantMessage, createSystemMessage, createToolResultMessage, createUserMessage, ToolCallId,
 } from '@deepseek-ai/dsh-llm'
-import type { GenerateOptions, ModelMessageSource } from '@deepseek-ai/dsh-llm'
+import type { GenerateOptions } from '@deepseek-ai/dsh-llm'
 import { resolveOptions } from '../src/config.ts'
 import type { Config } from '../src/config.ts'
 import { serialize, textOf } from '../src/serialize.ts'
@@ -24,7 +24,7 @@ const config: Config = {
 const resolved = resolveOptions(config)
 const model = resolved.models[0]!
 
-const source: ModelMessageSource = { kind: 'model', provider: 'gigachat', model: 'GigaChat-3-Pro' }
+const source = { provider: 'gigachat', model: 'GigaChat-3-Pro' } as const
 
 /** Build one request around the supplied messages. */
 function request(messages: GenerateOptions['messages'], tools?: GenerateOptions['tools']): GenerateOptions<string> {
