@@ -2,7 +2,7 @@
 
 [English](README.md) | [中文](README.zh.md) | Русский
 
-GigaChat Harness — форк [GigaChat Harness](https://github.com/deepseek-ai/deepseek-harness) (`0.2.3-alpha.3`) с добавленным LLM-провайдером **GigaChat** и перебрендированной десктопной оболочкой. Это agent harness (каркас для агентов): хост-процесс, Web/десктопный GUI, наборы плагинов, инструменты, сессии и адаптеры провайдеров.
+GigaChat Harness — форк [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`0.2.3-alpha.3`) с добавленным LLM-провайдером **GigaChat** и перебрендированной десктопной оболочкой. Это agent harness (каркас для агентов): хост-процесс, Web/десктопный GUI, наборы плагинов, инструменты, сессии и адаптеры провайдеров.
 
 Форк сохраняет архитектуру апстрима и добавляет один пакет:
 

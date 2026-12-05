@@ -4,7 +4,7 @@
 
 俄语版本：[README.ru.md](README.ru.md)。
 
-GigaChat Harness 是 [GigaChat Harness](https://github.com/deepseek-ai/deepseek-harness)（`0.2.3-alpha.3`）的分支，新增了 **GigaChat** LLM 提供方，并重做了桌面外壳。它是一个 agent harness（智能体框架）：包含宿主进程与 Web/桌面 GUI、插件组合包、工具、会话以及提供方适配器。
+GigaChat Harness 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`0.2.3-alpha.3`）的分支，新增了 **GigaChat** LLM 提供方，并重做了桌面外壳。它是一个 agent harness（智能体框架）：包含宿主进程与 Web/桌面 GUI、插件组合包、工具、会话以及提供方适配器。
 
 本分支保留上游架构，并新增一个包：
 

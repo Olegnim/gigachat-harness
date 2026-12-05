@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write README.md
 /gigachat-harness:
-  en: bc297f14b782bce2
-  zh: f17b3727e6fdc7ea
+  en: 1bb969645adb5269
+  zh: ffde07d0f25ebbcf
 /gigachat-harness/requirements:
   en: 9f694d77cb8a5ab0
   zh: f43c095f22cc5036
@@ -33,8 +33,8 @@
   en: f64cbb03526becde
   zh: 87828582573bd6ee
 /gigachat-harness/package-the-desktop-app:
-  en: 1caaacec9f219590
-  zh: 482be0a5fc9fbdb9
+  en: 80fe566d94ab00dc
+  zh: d32f3bce5f9dd69a
 /gigachat-harness/sync-with-upstream:
   en: a369d240abdb6069
   zh: e1a957ebc7ba70d5

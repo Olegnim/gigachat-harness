@@ -4,7 +4,7 @@ English | [中文](README.zh.md)
 
 Русская версия: [README.ru.md](README.ru.md).
 
-GigaChat Harness is a fork of [GigaChat Harness](https://github.com/deepseek-ai/deepseek-harness) (`0.2.3-alpha.3`) with an added **GigaChat** LLM provider and a rebranded desktop shell. It is an agent harness: a host process plus a web/desktop GUI, plugin bundles, tools, sessions, and provider adapters.
+GigaChat Harness is a fork of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`0.2.3-alpha.3`) with an added **GigaChat** LLM provider and a rebranded desktop shell. It is an agent harness: a host process plus a web/desktop GUI, plugin bundles, tools, sessions, and provider adapters.
 
 The fork keeps the upstream architecture and adds one package:
 
