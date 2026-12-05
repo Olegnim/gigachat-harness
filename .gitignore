@@ -57,6 +57,8 @@ native/system/test/bin/
 .agent-cache/
 # Local harness home when dsh runs inside this checkout.
 .dsh/
+# A second local home for fork experiments (GIGACHAT_HARNESS_HOME).
+.dsh-fork/
 # Machine-local packaging credentials and Electron profiles.
 tools/appdata/
 sandbox/home-test/
