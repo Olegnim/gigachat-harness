@@ -10,6 +10,7 @@ import { DeepSeekAdapter } from './adapter.ts'
 import type { DeepSeekAdapterOptions, DeepSeekConnectionOptions } from './types.ts'
 import { requestModelListing } from './listing.ts'
 import { ModelListingCache, type ListingCacheDependencies } from './listing-cache.ts'
+import { recordTransportSnapshot } from './transport-snapshot.ts'
 
 /**
  * Own a route's listing refreshes, stderr diagnostics, and catalog-change notifications.
@@ -80,6 +81,12 @@ export function registerDeepSeekProvider<C extends DeepSeekConnectionOptions>(
     prepareExtensions: request => ctx.get('deepseekLlmApiExtensions')?.prepare(request)
       ?? Promise.resolve({ fields: {}, accept: () => Promise.resolve() }),
     resolveHeaders: request => ctx.get('deepseekLlmApiExtensions')?.headers(request) ?? {},
+    // Detached: the failing turn keeps its retry budget while the sample runs.
+    onTransportFailure: ({ host, port }) => {
+      void recordTransportSnapshot(host, port).catch((error: unknown) => {
+        ctx.logger.warn('llm-deepseek: transport snapshot failed: %o', error)
+      })
+    },
   })
   const registration = ctx.llm.registerAdapter([provider], adapter)
   let registeredPolicy = dependencies.options().retryPolicy

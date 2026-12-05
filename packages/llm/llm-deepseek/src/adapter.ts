@@ -5,7 +5,7 @@ import type { GenerateOptions, ImageAttachmentAccessResolver, PreparedAdapterCal
 import type { DeepSeekLlmApiExtensionRequest, DeepSeekLlmApiJson } from '@deepseek-ai/dsh-deepseek-llm-api-extensions'
 import { idleWatchdog, timeoutOf } from '@deepseek-ai/dsh-timeout'
 import { modelInfo } from './model-info.ts'
-import type { DeepSeekAdapterOptions, DeepSeekConnectionOptions as Connection } from './types.ts'
+import type { DeepSeekAdapterOptions, DeepSeekConnectionOptions as Connection, TransportFailureEndpoint } from './types.ts'
 import { DeepSeekFileStore } from './file-store.ts'
 import { MESSAGES_FILES_BETA, MESSAGES_TOOL_CHANGES_BETA, messagesApiRoot } from './messages-api.ts'
 import { FileResolutionFailure, RequestFiles } from './request-files.ts'
@@ -18,15 +18,27 @@ import { providerError, providerErrorDetail } from './transport.ts'
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import { resolveRequestImageTarget } from './request-pricing.ts'
 
+/** Minimum spacing between recorded snapshots; one outage must not fill the log per retry. */
+const TRANSPORT_SNAPSHOT_INTERVAL_MS = 60_000
+
 /** Carry a readable cause chain beside the failure, when the stack left one. */
 function transportDiagnostic(error: unknown): { diagnostic?: string } {
   const diagnostic = describeTransportCause(error)
   return diagnostic === undefined ? {} : { diagnostic }
 }
 
+/** Read the endpoint one base URL addresses; validation guarantees an HTTP(S) root. */
+function endpointOf(baseURL: string): TransportFailureEndpoint {
+  const url = new URL(baseURL)
+  const port = url.port === '' ? url.protocol === 'https:' ? 443 : 80 : Number(url.port)
+  return { host: url.hostname, port }
+}
+
 /** DeepSeek provider using Messages content and native thinking replay. */
 export class DeepSeekAdapter<C extends Connection = Connection> extends LlmAdapter {
   private readonly files: DeepSeekFileStore
+  /** Last recorded snapshot, so one outage logs once rather than once per retry. */
+  private lastTransportSnapshotAt = 0
   private readonly imageAccess: ImageAttachmentAccessResolver = (ref) => {
     const attachments = this.dependencies.resolveAttachments?.()
     return attachments === undefined ? undefined : this.dependencies.resolveImageAccess?.(attachments, ref)
@@ -68,6 +80,20 @@ export class DeepSeekAdapter<C extends Connection = Connection> extends LlmAdapt
     return this.dependencies.connect?.(signal) ?? Promise.resolve(this.dependencies.options())
   }
 
+  /** Sample the local network state for one failed request, when the route asked for it. */
+  private recordTransportFailure(connection: C): void {
+    const record = this.dependencies.onTransportFailure
+    if (connection.transportDiagnostics !== true || record === undefined) return
+    const now = Date.now()
+    if (now - this.lastTransportSnapshotAt < TRANSPORT_SNAPSHOT_INTERVAL_MS) return
+    this.lastTransportSnapshotAt = now
+    try {
+      record(endpointOf(connection.baseURL))
+    } catch (_snapshotFailed) {
+      // A diagnostic must never replace the transport failure it describes.
+    }
+  }
+
   private missingCredential(connection: C, provider: string): LlmError {
     return this.dependencies.missingCredential?.(connection, provider)
       ?? new LlmError(`llm-deepseek: no credential for provider route "${provider}"`, 'MISSING_CREDENTIAL')
@@ -88,6 +114,9 @@ export class DeepSeekAdapter<C extends Connection = Connection> extends LlmAdapt
       if (timeoutOf(watchdog.signal, 'MESSAGES_IDLE') !== undefined) throw new LlmError('DeepSeek Messages stream idle timeout', 'TIMEOUT', { cause: error })
       if (options.signal?.aborted) throw new LlmError('DeepSeek Messages request aborted', 'ABORTED', { cause: error })
       if (error instanceof LlmError) throw error
+      // Sample the machine beside the first failure of an outage, before the
+      // retry policy spends the backoff budget.
+      this.recordTransportFailure(connection)
       // The message names the provider, not the layer: keep the errno chain so a
       // recorded outage stays diagnosable (DNS vs. refused port vs. TLS).
       throw new LlmError('DeepSeek Messages transport failed', 'TRANSPORT', {

@@ -582,6 +582,11 @@
           backoff:
             initialDelayMs: 1000
             maxDelayMs: 30000
+        # One line per outage in <home>/logs/transport-diagnostics.log: DNS, TCP,
+        # TLS, the Windows ephemeral port pool, and recent Tcpip 4231/4266
+        # events. A local refusal then names itself instead of looking like a
+        # credential problem.
+        transportDiagnostics: true
 
     - id: llm-deepseek-account
       name: '@deepseek-ai/dsh-llm-deepseek-account'
@@ -595,3 +600,6 @@
           backoff:
             initialDelayMs: 1000
             maxDelayMs: 30000
+        # Same diagnostics on the account route; either one can serve the same
+        # model, so an outage must leave the same evidence whichever is mounted.
+        transportDiagnostics: true

@@ -8,11 +8,11 @@
  * sources: `tsc -b tsconfig.client.json --watch` emits `lib/types` (the tsdown
  * lib entries are that emit, not `src`), tsdown watch bundles `lib/index.js`
  * and `lib/client.js`, and `vite build --watch` rewrites `apps/web/dist`, which
- * `dsh web` serves. A missing watcher does not fail — it silently shows the
+ * `dsh web` serves. A missing watcher does not fail вЂ” it silently shows the
  * previous artifact, so an edit appears to do nothing; any stage exiting on its
  * own therefore stops the loop with exit code 1.
  *
- * Reload signaling is not this script's business — the host webserver
+ * Reload signaling is not this script's business вЂ” the host webserver
  * stat-polls the bundles it serves and broadcasts `rebuilt` frames itself, so
  * any process that rewrites `lib/client.js` files triggers reloads.
  *
@@ -31,7 +31,7 @@
  * `dsh web` started elsewhere. `--poll` switches the source watchers to polling
  * (default 500ms): network mounts (weka) deliver no inotify events, so native
  * watching sees the initial build only and never a source change. Polling has
- * to reach tsc too — a native-watching tsc never re-emits `lib/types`, which
+ * to reach tsc too вЂ” a native-watching tsc never re-emits `lib/types`, which
  * strands the other two stages on stale input.
  *
  * Shutdown: Ctrl+C reaches every stage through the terminal's process group, so
@@ -56,6 +56,7 @@ import {
   clientBuildProcessEnvironment,
   repositoryClientBuildEnvironment,
 } from './client-build-environment.ts'
+import { resolveForkHome } from './fork-home.ts'
 import { pnpmInvocation } from './pnpm-invocation.ts'
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
@@ -185,7 +186,7 @@ export function parseDevWebArguments(argv: readonly string[]): DevWebArguments {
 /**
  * Discover the watch workspace by declaration: every packages/<group>/<name>
  * whose package.json carries `dsh.client` with platform "web" is a client
- * plugin bundle emitter. Scanned once at startup — a package added while
+ * plugin bundle emitter. Scanned once at startup вЂ” a package added while
  * watching means restarting this script.
  * @param root - repository root containing the grouped package directories.
  * @returns workspace-relative plugin package directories.
@@ -205,7 +206,7 @@ export function discoverPluginDirs(root = repoRoot): string[] {
  * Discover the statically linked library packages: the other half of the same
  * partition {@link discoverPluginDirs} takes. A package that builds through the
  * client preset without declaring `dsh.client` has no loader-delivered browser
- * half, so the compile shell links its `lib/index.js` instead — and an edit to
+ * half, so the compile shell links its `lib/index.js` instead вЂ” and an edit to
  * its source reaches the browser only once that bundle is rewritten. Deriving
  * the set from the build preset rather than a hand list keeps it correct when
  * dependency sections move around; deriving it from `dependencies` would not,
@@ -355,6 +356,7 @@ const STOP_GRACE_MS = 6_000
  * @param command - executable, resolved from the workspace bins when `local` is set.
  * @param args - command arguments.
  * @param local - whether to resolve `command` from the workspace's installed bins.
+ * @param env - environment overrides for this stage; the launch environment applies when omitted.
  */
 function spawnStage(
   supervisor: StageSupervisor,
@@ -362,12 +364,14 @@ function spawnStage(
   command: string,
   args: readonly string[],
   local: boolean,
+  env?: NodeJS.ProcessEnv,
 ): void {
   const child = execa(command, [...args], {
     cwd: repoRoot,
     stdio: 'inherit',
     preferLocal: local,
     reject: false,
+    ...env === undefined ? {} : { env },
   })
   supervisor.add({
     name,
@@ -446,7 +450,7 @@ if (isMain) {
     process.exit(1)
   }
   if (libraryDirs.length === 0) {
-    console.error('dev-web: no client-preset library packages found under packages/ — the compile shell links their lib products, so an empty set means the discovery predicate is stale')
+    console.error('dev-web: no client-preset library packages found under packages/ вЂ” the compile shell links their lib products, so an empty set means the discovery predicate is stale')
     process.exit(1)
   }
 
@@ -464,13 +468,13 @@ if (isMain) {
 
   // tsdown's initial builds are awaited before the dist watcher starts so vite's
   // first build reads current lib bundles rather than whatever the last full
-  // build left. Its own watch then covers later lib rewrites — those files are
+  // build left. Its own watch then covers later lib rewrites вЂ” those files are
   // in its module graph.
   const bundles = await watchClientPlugins(repoRoot, [...pluginDirs, ...libraryDirs], options.pollInterval)
   if (!shutdownRequested()) {
     // Through the shell's own `watch` script rather than vite's API: vite is not a
     // repository-root dependency, and more importantly the vite root is its
-    // working directory — `resolve.dedupe` resolves react from that root, so
+    // working directory вЂ” `resolve.dedupe` resolves react from that root, so
     // running vite from anywhere but apps/web silently switches which react copy
     // the bundle gets.
     spawnStage(supervisor, 'vite build --watch', 'pnpm', ['--filter', SHELL_PACKAGE, 'run', 'watch'], false)
@@ -486,10 +490,14 @@ if (isMain) {
         isolationArgs.push('--patch', overlay)
         console.log(`dev-web: client isolation ${options.isolate.map(({ entryId, mode }) => `${entryId}=${mode}`).join(', ')} through ${overlay}`)
       }
+      // The served Host keeps the fork's own home, so this loop never rewrites
+      // the installed application's sessions, credentials, or desktop profile.
+      const forkHome = resolveForkHome()
+      console.log(`dev-web: Harness home ${forkHome.home}${forkHome.explicit ? ' (explicit)' : ' (fork default)'}`)
       spawnStage(supervisor, 'dsh web', process.execPath, [
         '--heapsnapshot-near-heap-limit=1', '--report-on-fatalerror',
         '--import', 'tsx/esm', 'apps/cli/src/bin.ts', 'web', ...options.appArgs, ...isolationArgs,
-      ], false)
+      ], false, { ...process.env, DSH_HOME: forkHome.home })
     }
     console.log(
       `dev-web: watching ${String(pluginDirs.length)} dsh.client plugin packages`

@@ -2718,6 +2718,55 @@ export interface Config extends ProtocolConfig, ModelListingConfig {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-llm-deepseek-api-key -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-llm-gigachat -->
+<a id="deepseek-aidsh-llm-gigachat"></a>
+
+## `@deepseek-ai/dsh-llm-gigachat`
+
+- `inject`: `llm`
+- `source`: [`packages/llm/llm-gigachat/src/config.ts:29`](../packages/llm/llm-gigachat/src/config.ts)
+
+```ts config-catalog
+/** Deployment inputs of the GigaChat route. */
+export interface Config {
+  /** Environment variable holding the OAuth client id. */
+  clientIdEnv: string
+  /** Environment variable holding the OAuth client secret. */
+  clientSecretEnv: string
+  /** Access scope of the credential. */
+  scope: string
+  /** API root; model requests append `/chat/completions`. */
+  baseURL: string
+  /** OAuth token endpoint. */
+  oauthURL: string
+  /** PEM chain trusted in addition to the platform roots, for the НУЦ Минцифры certificates. */
+  caFile?: string
+  /** Advertised catalog; the GUI selects only from it. */
+  models: ModelEntry[]
+  /** Capacity fallback for a model entry that declares none. */
+  defaultContextWindow: number
+  /** Output cap used when neither the request nor the model entry sets one. */
+  maxTokens: number
+  /** Sampling temperature forwarded when set. */
+  temperature?: number
+  /** Maximum provider idle time per outstanding stream read. */
+  streamIdleTimeoutMs: number
+}
+
+/** One advertised model and the capacities the harness needs for it. */
+export interface ModelEntry {
+  /** Model id sent on the wire. */
+  id: string
+  /** Selector label; defaults to {@link ModelEntry.id}. */
+  name?: string
+  /** Combined context capacity in tokens; defaults to {@link Config.defaultContextWindow}. */
+  contextWindow?: number
+  /** Output cap used when a request omits one; defaults to {@link Config.maxTokens}. */
+  maxTokens?: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-llm-gigachat -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-llm-mock -->
 <a id="deepseek-aidsh-llm-mock"></a>
 

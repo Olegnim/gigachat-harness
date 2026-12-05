@@ -84,6 +84,20 @@ export interface DeepSeekConnectionOptions {
   filePolicy: DeepSeekFilePolicy
   /** Provider-owned model-request retry policy, already resolved. */
   retryPolicy: ResolvedRetryPolicy
+  /**
+   * Whether a transport failure also samples the local network state — name
+   * resolution, TCP, TLS, and the Windows port pool — beside the failure.
+   * Omission records nothing.
+   */
+  transportDiagnostics?: boolean
+}
+
+/** Endpoint of one failed request, as the transport diagnostics sample it. */
+export interface TransportFailureEndpoint {
+  /** Endpoint host. */
+  readonly host: string
+  /** Endpoint port. */
+  readonly port: number
 }
 
 /**
@@ -151,6 +165,12 @@ export interface DeepSeekAdapterOptions<Connection extends DeepSeekConnectionOpt
   prepareExtensions: (request: DeepSeekLlmApiExtensionRequest) => Promise<PreparedDeepSeekLlmApiExtensions>
   /** Resolve the plugin-registered `x-deepseek-harness-` headers for one model request; omission sends none. */
   resolveHeaders?: (request: DeepSeekLlmApiHeaderRequest) => Readonly<Record<string, string>>
+  /**
+   * Record a local network snapshot for one failed request whose connection
+   * enabled `transportDiagnostics`; omission records nothing. Must not throw and
+   * must not block the failing turn.
+   */
+  onTransportFailure?: (endpoint: TransportFailureEndpoint) => void
 }
 
 
