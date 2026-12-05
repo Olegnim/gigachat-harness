@@ -45,6 +45,7 @@ When you want to change when reminders fire or which tools they cover, mount the
     argumentsPreviewChars: 500   # cap on arguments shown in the detailed reminder
     failureThresholds: []        # consecutive failures that draw a failure reminder; empty disables them
     failureFamilyThreshold: 3    # repeats of one cause before the repeated-cause reminder
+    roundBudget: 0               # model-direct calls in a turn before one budget reminder; 0 disables it
 ```
 
 | Field | Default | Meaning |
@@ -56,6 +57,7 @@ When you want to change when reminders fire or which tools they cover, mount the
 | `argumentsPreviewChars` | `500` | How many characters of the repeated arguments or failure message the reminder shows |
 | `failureThresholds` | `[]` | Consecutive failing calls that trigger one failure reminder; each count fires once per streak, and an empty list disables both failure reminders |
 | `failureFamilyThreshold` | `3` | Repeats of one cause — the same tool failing with the same error code — that trigger the repeated-cause reminder |
+| `roundBudget` | `0` | Model-direct tool calls in one turn after which the model gets one reminder to finish or report its blocker; `0` disables it |
 
 Invalid configuration fails at startup with a clear error — an empty `thresholds` list, a repeat count below 2, or a duplicate — never a silent change of behavior. The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-repeat-tool-reminder) documents every accepted value.
 
@@ -66,6 +68,10 @@ With the defaults, a model that repeats the same call with identical arguments r
 ### Failure streaks
 
 A run of failing calls is a second loop signal, and it is opt-in: set `failureThresholds` to turn it on. At each configured count of consecutive failures the model receives one reminder telling it to read the failure and change the approach, whatever tools failed. Independently, when one tool fails `failureFamilyThreshold` times in a row with the same error code, the model receives a reminder naming that cause and quoting the bounded failure message — the tool's own remedy — because one fault is repeating rather than several. Both reminders fire at most once per streak and are reset by a successful call or a new user message. When a failure reminder is due, the identical-repeat reminder is skipped for that call, so one failure never draws two overlapping nudges.
+
+### Turn budget
+
+Set `roundBudget` when the model tends to keep exploring variants instead of finishing. When a turn reaches that many model-direct calls, the model receives one reminder to finish with the evidence it has, report what blocks it, or make one targeted call. It fires once per turn and is reset by a new user message; nested calls and untracked bookkeeping never count toward it. The budget is a blunt instrument — it also fires on a task that legitimately needs many calls — so leave it disabled unless the session shape calls for it.
 
 -----
 
@@ -200,6 +206,26 @@ Zero tokens until a configured threshold is reached; each reminder is retained h
 
 Append-only; newly visible content follows the reusable request prefix and does not invalidate existing KV-cache entries.
 
+### Turn-budget context message
+
+#### What the model sees
+
+With `roundBudget` set, the call that reaches the budget receives one reminder; no tool schema or normal-call text changes.
+
+##### Budget reminder
+
+```markdown
+This turn has made <count> tool calls. Decide now: finish with the evidence you already have, report what blocks you, or make one targeted call — do not keep exploring variants of the same step.
+```
+
+#### Token effect
+
+Zero tokens before the budget is reached; the reminder is retained history for that agent.
+
+#### KV Cache effect
+
+Append-only; newly visible content follows the reusable request prefix and does not invalidate existing KV-cache entries.
+
 ## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>
@@ -215,6 +241,7 @@ These limits define when the guard is a poor fit. They are current package const
 - **`restartCountAfter` matches tool names only** — listing `job_output` also stops reminders for repeated non-blocking reads (`wait` unset), which the jobs prompt already discourages.
 - **Past the highest threshold a chain goes silent** — reminders fire only at exact configured counts, never beyond them.
 - **Failure reminders ship disabled** — the `dsh` base bundle keeps `failureThresholds` empty, so only identical repeats are reported until a deployment opts in; the recorded-session snapshots that contain failure runs were recorded before the detector existed.
+- **`roundBudget` counts every model-direct call** — a long task that legitimately needs many calls draws one reminder; raise the budget or leave it at `0`.
 
 <a id="dev-note"></a>
 ### Dev Note

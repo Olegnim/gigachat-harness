@@ -601,3 +601,39 @@ describe('failure streaks', () => {
     expect(reminders(agent)).toEqual([])
   })
 })
+
+describe('turn budget', () => {
+  /** Drive the agent through the supplied distinct successful calls. */
+  async function calls(config: Config, count: number): Promise<Agent> {
+    const ctx = await harness(config)
+    ctx.llm.registerAdapter(['mock'], new MockAdapter([
+      ...Array.from({ length: count }, (_, i) => toolCallResponse(`c${i}`, 'probe', { q: i })),
+      textResponse('done'),
+    ]))
+    const agent = await ctx.agentLoop.create(brandString<SessionId>('a1'), { provider: 'mock', model: 'mock' })
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+    await waitForIdle(ctx, agent)
+    return agent
+  }
+
+  it('reminds once when the turn exceeds the configured budget', async () => {
+    const agent = await calls({ roundBudget: 3 }, 5)
+    const found = reminders(agent)
+    expect(found.map(message => (message.source as { summary: string }).summary)).toEqual(['3 calls this turn'])
+    expect(found[0]!.text).toContain('3 tool calls')
+  })
+
+  it('stays silent while the turn is under the budget and when the budget is disabled', async () => {
+    expect(reminders(await calls({ roundBudget: 5 }, 3))).toEqual([])
+    expect(reminders(await calls({}, 5))).toEqual([])
+  })
+
+  it('rejects a negative or fractional roundBudget', async () => {
+    const negative = new Context()
+    await mountAgentLoopTestDependencies(negative)
+    await expect(negative.plugin(RepeatToolGuard, { roundBudget: -1 })).rejects.toThrow(/roundBudget/)
+    const fractional = new Context()
+    await mountAgentLoopTestDependencies(fractional)
+    await expect(fractional.plugin(RepeatToolGuard, { roundBudget: 2.5 })).rejects.toThrow(/roundBudget/)
+  })
+})

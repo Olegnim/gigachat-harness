@@ -68,6 +68,13 @@ export interface Config {
    * cause and is independent of {@link Config.failureThresholds}.
    */
   failureFamilyThreshold?: number
+  /**
+   * Model-direct tool calls within one turn after which the model receives one
+   * budget reminder (default 0, disabled). It is advisory and fires once per
+   * turn, including for a task that legitimately needs many calls; use it when
+   * the model tends to explore variants instead of finishing.
+   */
+  roundBudget?: number
 }
 
 export const Config: z<Config> = z.object({
@@ -78,6 +85,7 @@ export const Config: z<Config> = z.object({
   argumentsPreviewChars: z.number().default(500),
   failureThresholds: z.array(z.number()).default([]),
   failureFamilyThreshold: z.number().default(3),
+  roundBudget: z.number().default(0),
 })
 
 /**
@@ -200,6 +208,23 @@ function validateThresholds(values: number[]): number[] {
   return [...values].sort((a, b) => a - b)
 }
 
+/**
+ * The turn-budget reminder: the agent has spent more model-direct calls than the
+ * configured budget without finishing.
+ * @param rounds - how many model-direct calls this turn has made.
+ * @returns the model-facing reminder text.
+ */
+function roundBudgetReminder(rounds: number): string {
+  return `This turn has made ${rounds} tool calls. Decide now: finish with the evidence you already have, `
+    + 'report what blocks you, or make one targeted call — do not keep exploring variants of the same step.'
+}
+
+/** One agent's current turn: its model-direct call count and whether the budget reminder already fired. */
+interface TurnState {
+  rounds: number
+  reminded: boolean
+}
+
 /** One agent's consecutive-repeat chain: the last tracked call's identity key and its run length. */
 interface Chain {
   key: string
@@ -256,6 +281,11 @@ export function apply(ctx: Context, config: Config): void {
 
   const chains = new WeakMap<Agent, Chain>()
   const failureChains = new WeakMap<Agent, FailureChain>()
+  const turns = new WeakMap<Agent, TurnState>()
+  const roundBudget = config.roundBudget as number
+  if (!Number.isInteger(roundBudget) || roundBudget < 0) {
+    throw new Error(`repeat-tool-reminder: invalid roundBudget ${roundBudget} — must be 0 (disabled) or an integer >= 1`)
+  }
   const failureThresholds = validateFailureThresholds(config.failureThresholds as number[])
   const failureThresholdSet = new Set(failureThresholds)
   const failureFamilyThreshold = config.failureFamilyThreshold as number
@@ -284,14 +314,24 @@ export function apply(ctx: Context, config: Config): void {
   function observe(exec: ToolExecution, result: Readonly<ToolExecutionResult>): UserMessage[] {
     if (!exec.agent || exec.parent !== undefined) return []
     const agent = exec.agent
+    const reminders: UserMessage[] = []
+    const turn = turns.get(agent) ?? { rounds: 0, reminded: false }
+    turn.rounds += 1
+    if (roundBudget > 0 && !turn.reminded && turn.rounds >= roundBudget) {
+      turn.reminded = true
+      reminders.push(createUserMessage({
+        content: [{ type: 'text', text: roundBudgetReminder(turn.rounds) }],
+        source: { ...REMINDER_SOURCE, form: 'notice', summary: `${turn.rounds} calls this turn` },
+      }))
+    }
+    turns.set(agent, turn)
     if (!result.isError && restartPatterns.some(pattern => pattern.test(exec.name))) {
       chains.delete(agent)
       failureChains.delete(agent)
-      return []
+      return reminders
     }
-    if (!tracked(exec.name)) return []
+    if (!tracked(exec.name)) return reminders
 
-    const reminders: UserMessage[] = []
     const failureTracking = failureThresholds.length > 0
     const failure = failureChains.get(agent) ?? {
       consecutive: 0,
@@ -375,6 +415,7 @@ export function apply(ctx: Context, config: Config): void {
     if (messages.some(message => message.source.kind === 'user')) {
       chains.delete(agent)
       failureChains.delete(agent)
+      turns.delete(agent)
     }
     return next()
   })

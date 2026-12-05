@@ -45,6 +45,7 @@ kind: "package-reference"
     argumentsPreviewChars: 500   # cap on arguments shown in the detailed reminder
     failureThresholds: []        # consecutive failures that draw a failure reminder; empty disables them
     failureFamilyThreshold: 3    # repeats of one cause before the repeated-cause reminder
+    roundBudget: 0               # model-direct calls in a turn before one budget reminder; 0 disables it
 ```
 
 | 字段 | 默认值 | 含义 |
@@ -56,6 +57,7 @@ kind: "package-reference"
 | `argumentsPreviewChars` | `500` | 详细提醒中显示多少字符的重复参数或失败消息 |
 | `failureThresholds` | `[]` | 触发失败提醒的连续失败次数；每个次数在一次连续失败中只触发一次，空列表会同时关闭两类失败提醒 |
 | `failureFamilyThreshold` | `3` | 同一原因（同一工具以同一错误码失败）重复到该次数时触发原因重复提醒 |
+| `roundBudget` | `0` | 一轮中模型直接调用工具达到该次数后，提示模型结束任务或说明阻塞；`0` 表示关闭 |
 
 无效配置会在启动时以清晰错误失败——空的 `thresholds` 列表、小于 2 的重复次数或重复值——绝不会静默改变行为。生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-repeat-tool-reminder)记录每个受支持的值。
 
@@ -66,6 +68,10 @@ kind: "package-reference"
 ### 连续失败
 
 连续失败是第二个循环信号，默认关闭：设置 `failureThresholds` 才会启用。达到配置的连续失败次数时，模型收到一条提醒，要求阅读失败信息并改变做法，与具体是哪个工具失败无关。与此同时，当同一工具以同一错误码连续失败 `failureFamilyThreshold` 次时，模型收到一条指出该原因并引用受限失败消息（工具自带的恢复指令）的提醒，因为重复的是同一个故障，而不是多个故障。两类提醒在一次连续失败中各自最多触发一次，成功调用或新的用户消息会重置它们；失败提醒触发的那次调用不再触发相同重复提醒，因此一次失败不会收到两条重叠提示。
+
+### 轮次预算
+
+当模型倾向于不断尝试变体而不结束任务时，设置 `roundBudget`。一轮中模型直接调用工具达到该次数时，模型收到一条提醒：用已有证据结束任务、说明阻塞，或只做一次有针对性的调用。它每轮只触发一次，新的用户消息会重置；嵌套调用与未跟踪的簿记工具不计入。该预算是粗略工具——确实需要大量调用的任务也会收到提醒——因此除非会话形态需要，否则保持关闭。
 
 -----
 
@@ -200,6 +206,26 @@ One cause is producing these failures. Fix that cause before retrying; another a
 
 仅追加；新出现的内容位于可复用请求前缀之后，不会使现有 KV Cache 条目失效。
 
+### 轮次预算上下文消息
+
+#### 模型看到什么
+
+设置 `roundBudget` 后，达到预算的那次调用会收到一条提醒；工具 schema 与普通调用文本不变。
+
+##### 预算提醒
+
+```markdown
+This turn has made <count> tool calls. Decide now: finish with the evidence you already have, report what blocks you, or make one targeted call — do not keep exploring variants of the same step.
+```
+
+#### Token 影响
+
+达到预算前不产生 token；该提醒作为该 agent 的历史记录保留。
+
+#### KV Cache 影响
+
+仅追加；新出现的内容位于可复用请求前缀之后，不会使现有 KV Cache 条目失效。
+
 ## 已知限制与延期工作
 
 <a id="known-limitations-and-deferred-work"></a>
@@ -215,6 +241,7 @@ One cause is producing these failures. Fix that cause before retrying; another a
 - **`restartCountAfter` 只匹配工具名**——列出 `job_output` 也会停止对重复非阻塞读取（未设置 `wait`）的提醒，jobs 提示词已劝阻这种用法。
 - **超过最高阈值后链不再提醒**——提醒只在精确达到所配置的次数时触发，超过后不会继续发送。
 - **失败提醒默认关闭**——`dsh` 基础组合包保持 `failureThresholds` 为空，因此在部署主动开启前只报告相同重复；包含连续失败的录制会话快照是在该检测器出现之前录制的。
+- **`roundBudget` 统计每一次模型直接调用**——确实需要大量调用的长任务也会收到一次提醒；调高预算或保持 `0`。
 
 <a id="dev-note"></a>
 ### 开发备注

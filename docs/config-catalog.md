@@ -3894,6 +3894,13 @@ export interface Config {
    * cause and is independent of {@link Config.failureThresholds}.
    */
   failureFamilyThreshold?: number
+  /**
+   * Model-direct tool calls within one turn after which the model receives one
+   * budget reminder (default 0, disabled). It is advisory and fires once per
+   * turn, including for a task that legitimately needs many calls; use it when
+   * the model tends to explore variants instead of finishing.
+   */
+  roundBudget?: number
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-repeat-tool-reminder -->

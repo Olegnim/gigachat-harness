@@ -21,14 +21,17 @@
   en: c6b47c1f0034c021
   zh: 5a2097425754d8b0
 /deepseek-ai-dsh-repeat-tool-reminder/use-this-package/setting-the-thresholds-and-scope:
-  en: fc6ed0a226d33c33
-  zh: b9aed73cea1736d5
+  en: 20a162ed7de9c502
+  zh: 485ec1801c7555f2
 /deepseek-ai-dsh-repeat-tool-reminder/use-this-package/what-you-get:
   en: 6fdf910e46eae61b
   zh: 34e248764aea719d
 /deepseek-ai-dsh-repeat-tool-reminder/use-this-package/failure-streaks:
-  en: 8f35bcef34b70b3f
-  zh: 5742cfdb8ed2004c
+  en: b7d975b94f900c12
+  zh: 0e589d3b4976155d
+/deepseek-ai-dsh-repeat-tool-reminder/use-this-package/turn-budget:
+  en: 41a6463d9a24738b
+  zh: ec5c1ec088ac1403
 /deepseek-ai-dsh-repeat-tool-reminder/understand-the-implementation:
   en: dd6d7a1571af5a9a
   zh: eba00095dfc1c92a
@@ -98,9 +101,24 @@
 /deepseek-ai-dsh-repeat-tool-reminder/model-experience/consecutive-failure-context-message/kv-cache-effect:
   en: f5d5f97a153f7c70
   zh: 51155536aab03002
+/deepseek-ai-dsh-repeat-tool-reminder/model-experience/turn-budget-context-message:
+  en: 973440fc3d7d672f
+  zh: 150c7623784d58ce
+/deepseek-ai-dsh-repeat-tool-reminder/model-experience/turn-budget-context-message/what-the-model-sees:
+  en: f1f494d79db31dab
+  zh: 49461636f61b4e28
+/deepseek-ai-dsh-repeat-tool-reminder/model-experience/turn-budget-context-message/what-the-model-sees/budget-reminder:
+  en: 195d96b582a68466
+  zh: 72e5b70a64e43ae2
+/deepseek-ai-dsh-repeat-tool-reminder/model-experience/turn-budget-context-message/token-effect:
+  en: c9288b23e81c4796
+  zh: a9f2d4cebe27f283
+/deepseek-ai-dsh-repeat-tool-reminder/model-experience/turn-budget-context-message/kv-cache-effect:
+  en: f5d5f97a153f7c70
+  zh: 51155536aab03002
 /deepseek-ai-dsh-repeat-tool-reminder/known-limitations-and-deferred-work:
-  en: fc9a2cbf3ca5136d
-  zh: 13c3d642f5b44343
+  en: c7023e1a8b7cd3f4
+  zh: f29385c9554055d2
 /deepseek-ai-dsh-repeat-tool-reminder/known-limitations-and-deferred-work/dev-note:
   en: ef308dcf213685c7
   zh: 5830b6bbeea9863f
