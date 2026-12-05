@@ -45,11 +45,12 @@ kind: "package-reference"
 | `baseURL` | `https://api.giga.chat/v1` | API 根地址；请求追加 `/chat/completions` |
 | `oauthURL` | `https://ngw.devices.sberbank.ru:9443/api/v2/oauth` | 令牌端点 |
 | `caFile` | 无 | 加入平台根证书的 PEM 链 |
-| `models` | GigaChat 3 Pro、3 Ultra、2 Max | GUI 可选的对外模型目录 |
+| `models` | GigaChat 3 Pro、3 Ultra、2 Max | GUI 可选的对外模型目录；条目设为 `tools: false` 时该模型不携带工具 |
 | `defaultContextWindow` | `128000` | 未声明容量条目的回退值 |
 | `maxTokens` | `8192` | 请求与条目都未设置时的输出上限 |
 | `temperature` | 无 | 设置后转发的采样温度 |
 | `streamIdleTimeoutMs` | `300000` | 预留给单次流读取的空闲预算 |
+| `maxConcurrentRequests` | `1` | 该路由同时保持的模型请求数；后续调用者按到达顺序等待 |
 
 <a id="understand-the-implementation"></a>
 ## 理解实现
@@ -60,6 +61,8 @@ kind: "package-reference"
 
 `oauth.ts` 按凭据与端点代次缓存访问令牌，并在 30 分钟到期前刷新，因此一轮对话不会为每个请求重新获取令牌。
 
+`limiter.ts` 按到达顺序限制该路由的并行请求。默认值 1 对应个人版配额，超出后提供方会以 429 应答；企业版或公司版配额应调高 `maxConcurrentRequests`。等待中被中止的调用者会退出队列且不占用槽位，`tools: false` 的模型条目收到的请求不含函数声明。
+
 <a id="model-experience"></a>
 ## 模型体验
 
@@ -67,11 +70,11 @@ kind: "package-reference"
 
 #### 模型看到什么
 
-选定的 GigaChat 模型收到 harness 系统提示、消息历史、工具 schema 与调用配置（`maxTokens`、`temperature`），不含适配器编写的提示文本。适配器只发送一条位于首位的系统消息：多个 harness 系统块合并为一条消息，因为提供方拒绝位于数组其他位置的系统消息。每个带 `function_call` 的助手轮次都会附带一个 `function` 结果；会话日志中缺失结果的已记录调用会得到占位结果，日志本身不会被改写。此前轮次的文本与工具调用按原样重放。
+选定的 GigaChat 模型收到 harness 系统提示、消息历史、工具 schema 与调用配置（`maxTokens`、`temperature`），不含适配器编写的提示文本。适配器只发送一条位于首位的系统消息：多个 harness 系统块合并为一条消息，因为提供方拒绝位于数组其他位置的系统消息。每个带 `function_call` 的助手轮次都会附带一个 `function` 结果；会话日志中缺失结果的已记录调用会得到占位结果，日志本身不会被改写。此前轮次的文本与工具调用按原样重放。配置为 `tools: false` 的模型条目不会收到函数声明，因此模型只以文本作答。
 
 #### Token 影响
 
-确切文本输入由提供方分词决定。提供方报告的 prompt 总量包含缓存 token，并给出已扣除缓存的计费总量；适配器把差值记入缓存读取用量，因此一轮只把未缓存部分计为输入，且不会对复用的前缀重复计数。生成的 token 遵循请求的 `maxTokens` 与 `temperature`。
+确切文本输入由提供方分词决定。被该路由并发闸门暂持的请求在获准前不产生 token。提供方报告的 prompt 总量包含缓存 token，并给出已扣除缓存的计费总量；适配器把差值记入缓存读取用量，因此一轮只把未缓存部分计为输入，且不会对复用的前缀重复计数。生成的 token 遵循请求的 `maxTokens` 与 `temperature`。
 
 #### KV Cache 影响
 
@@ -99,6 +102,7 @@ kind: "package-reference"
 - **无图片、文件或音频输入** — 未接入 `attachments` 与 `/files`；模型只声明文本输入。
 - **`stop` 序列被丢弃** — v1 请求 schema 没有对应字段。
 - **尚无空闲看门狗** — `streamIdleTimeoutMs` 会校验但未强制执行；停滞的套接字只能由调用方取消结束。
+- **不重试退化回复** — 只回答一个 `<` 的模型会把该文本原样交给调用方；`llm-retry` 重试失败请求，而非无意义回复。
 
 <a id="dev-note"></a>
 ### 开发备注

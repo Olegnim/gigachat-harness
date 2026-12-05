@@ -45,11 +45,12 @@ Both credentials are environment-variable names, not values, so a profile file c
 | `baseURL` | `https://api.giga.chat/v1` | API root; requests append `/chat/completions` |
 | `oauthURL` | `https://ngw.devices.sberbank.ru:9443/api/v2/oauth` | Token endpoint |
 | `caFile` | absent | PEM chain added to the platform roots |
-| `models` | GigaChat 3 Pro, 3 Ultra, 2 Max | Advertised catalog the GUI selects from |
+| `models` | GigaChat 3 Pro, 3 Ultra, 2 Max | Advertised catalog the GUI selects from; an entry's `tools: false` keeps that model tool-free |
 | `defaultContextWindow` | `128000` | Capacity for an entry that declares none |
 | `maxTokens` | `8192` | Output cap when neither the request nor the entry sets one |
 | `temperature` | absent | Sampling temperature forwarded when set |
 | `streamIdleTimeoutMs` | `300000` | Reserved for the idle budget of one stream read |
+| `maxConcurrentRequests` | `1` | Model requests this route keeps in flight; later callers wait in arrival order |
 
 ## Understand the implementation
 
@@ -59,17 +60,19 @@ Both credentials are environment-variable names, not values, so a profile file c
 
 `oauth.ts` caches the access token per credential and endpoint generation and refreshes it ahead of its 30-minute expiry, so a turn never pays for a new token per request.
 
+`limiter.ts` bounds the route's parallel requests in arrival order. The default of one matches a personal tariff, which the provider answers with 429 beyond that; a business or corporate tariff raises `maxConcurrentRequests`. A caller aborted while it waits withdraws without consuming a slot, and a model entry with `tools: false` receives no function declarations in its request.
+
 ## Model Experience
 
 ### GigaChat request
 
 #### What the model sees
 
-The selected GigaChat model receives the harness system prompt, message history, tool schemas, and call configuration (`maxTokens`, `temperature`) without adapter-authored prompt prose. The adapter sends exactly one leading system message: several harness system blocks arrive as one joined message, because the provider rejects a system message anywhere else in the array. Every assistant turn carrying `function_call` is sent with one following `function` result; a recorded call whose result is missing from the transcript gets a placeholder result, and the transcript itself is not rewritten. Text and tool calls from prior turns are replayed verbatim.
+The selected GigaChat model receives the harness system prompt, message history, tool schemas, and call configuration (`maxTokens`, `temperature`) without adapter-authored prompt prose. The adapter sends exactly one leading system message: several harness system blocks arrive as one joined message, because the provider rejects a system message anywhere else in the array. Every assistant turn carrying `function_call` is sent with one following `function` result; a recorded call whose result is missing from the transcript gets a placeholder result, and the transcript itself is not rewritten. Text and tool calls from prior turns are replayed verbatim. A model entry configured with `tools: false` receives no function declarations, so the model answers in text only.
 
 #### Token effect
 
-Provider tokenization governs exact text input. The provider reports the prompt total including cached tokens and a billable total that already subtracts them; the adapter moves the difference into cache-read usage, so a turn reports the uncached part as input and never double-counts a reused prefix. Generated tokens follow the request's `maxTokens` and `temperature`.
+Provider tokenization governs exact text input. A request held by the route's concurrency gate costs no tokens until it is admitted. The provider reports the prompt total including cached tokens and a billable total that already subtracts them; the adapter moves the difference into cache-read usage, so a turn reports the uncached part as input and never double-counts a reused prefix. Generated tokens follow the request's `maxTokens` and `temperature`.
 
 #### KV Cache effect
 
@@ -96,6 +99,7 @@ Loop-retained response blocks append to the next request and preserve its earlie
 - **No image, file, or audio input** — `attachments` and `/files` are not wired; models advertise text input only.
 - **`stop` sequences are dropped** — the v1 request schema has no field for them.
 - **No idle watchdog yet** — `streamIdleTimeoutMs` is validated but not enforced; a stalled socket ends only through caller cancellation.
+- **Degenerate replies are not retried** — a model that answers with a lone `<` sends that text to the caller; `llm-retry` retries failed requests, not meaningless ones.
 
 ### Dev Note
 

@@ -101,7 +101,8 @@ export function serialize(
   const messages: WireMessage[] = []
 
   for (let position = 0; position < options.messages.length; position += 1) {
-    const message = options.messages[position]!
+    const message = options.messages[position]
+    if (message === undefined) break
     switch (message.role) {
       case 'system':
       case 'developer':
@@ -122,8 +123,10 @@ export function serialize(
         // their answers expand into consecutive pairs.
         const results: string[] = []
         let next = position + 1
-        while (next < options.messages.length && options.messages[next]!.role === 'tool') {
-          results.push(wrapResult(textOf(options.messages[next]!.content)))
+        for (;;) {
+          const result = options.messages[next]
+          if (result === undefined || result.role !== 'tool') break
+          results.push(wrapResult(textOf(result.content)))
           next += 1
         }
         if (results.length > 0) position = next - 1
@@ -156,14 +159,15 @@ export function serialize(
   // Every recorded invocation needs an answer, including one whose result the
   // log never recorded; the provider refuses the whole request otherwise.
   for (let index = 0; index < messages.length; index += 1) {
-    const message = messages[index]!
+    const message = messages[index]
+    if (message === undefined) break
     if (message.role !== 'assistant' || message.function_call === undefined) continue
     if (messages[index + 1]?.role === 'function') continue
     messages.splice(index + 1, 0, { role: 'function', content: MISSING_RESULT })
     index += 1
   }
 
-  const functions = functionsOf(options.tools)
+  const functions = model.tools ? functionsOf(options.tools) : []
   return {
     model: model.id,
     messages,

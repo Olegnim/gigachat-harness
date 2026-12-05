@@ -19,6 +19,7 @@ const config: Config = {
   defaultContextWindow: 128_000,
   maxTokens: 4_096,
   streamIdleTimeoutMs: 300_000,
+  maxConcurrentRequests: 1,
 }
 
 const resolved = resolveOptions(config)
@@ -50,6 +51,20 @@ describe('serialize', () => {
     expect(body.functions).toEqual([{ name: 'get_weather', description: 'Погода', parameters: { type: 'object' } }])
     expect(body.function_call).toBe('auto')
   })
+
+  it('omits the tool declarations for a model that does not accept them', () => {
+    const body = serialize(request(
+      [createUserMessage({ content: [{ type: 'text', text: 'погода?' }], source: { kind: 'user' } })],
+      [{ name: 'get_weather', description: 'Погода', parameters: { type: 'object' } }],
+    ), resolved, { ...model, tools: false })
+    expect(body.functions).toBeUndefined()
+    expect(body.function_call).toBeUndefined()
+  })
+
+  it('materializes tool support as true for a catalog entry that does not declare it', () => {
+    expect(resolved.models[0]?.tools).toBe(true)
+  })
+
 
   it('turns one recorded call into an assistant turn answered by its result', () => {
     const callId = ToolCallId('call-1')

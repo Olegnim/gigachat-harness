@@ -8,6 +8,7 @@ import type {
   GenerateOptions, LlmModelInfo, LlmResolvedModelInfo, PreparedAdapterCall, StreamChunk,
 } from '@deepseek-ai/dsh-llm'
 import type { ModelEntry, ResolvedOptions } from './config.ts'
+import { RequestGate } from './limiter.ts'
 import { TokenSource } from './oauth.ts'
 import { parseSse } from './sse.ts'
 import { serialize } from './serialize.ts'
@@ -42,6 +43,8 @@ export class GigaChatAdapter extends LlmAdapter {
   private readonly tokens = new TokenSource()
   /** Trust bundle already merged into the process-wide CA defaults. */
   private trusted: string | undefined
+  /** Holds callers while the route already runs its tariff's parallel requests. */
+  private readonly gate = new RequestGate(() => this.resolved().maxConcurrentRequests)
 
   /**
    * @param resolved - reads the current deployment facts; re-read once per operation.
@@ -81,6 +84,7 @@ export class GigaChatAdapter extends LlmAdapter {
       name: model,
       contextWindow: fallback.models[0]?.contextWindow ?? 128_000,
       maxTokens: fallback.maxTokens,
+      tools: true,
     }
   }
 
@@ -122,55 +126,62 @@ export class GigaChatAdapter extends LlmAdapter {
     const resolved = this.resolved()
     const model = this.entry(options.model)
     this.trust()
-    const client = credentials(resolved)
-    const token = await this.tokens.token({
-      oauthURL: resolved.oauthURL,
-      scope: resolved.scope,
-      clientId: client.clientId,
-      clientSecret: client.clientSecret,
-    }, options.signal)
-
-    const body = serialize(options, resolved, model)
-    let response
+    await this.gate.acquire(options.signal)
     try {
-      response = await fetch(`${resolved.baseURL}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          ...attributionHeaders(),
-          authorization: `Bearer ${token.token}`,
-          'content-type': 'application/json',
-          accept: 'text/event-stream',
-          'x-request-id': randomUUID(),
-          ...options.sessionId === undefined ? {} : { 'x-session-id': String(options.sessionId) },
-        },
-        body: JSON.stringify(body),
-        ...options.signal === undefined ? {} : { signal: options.signal },
-      })
-    } catch (error) {
-      if (options.signal?.aborted === true) {
-        throw new LlmError('GigaChat request aborted', 'ABORTED', { cause: error })
-      }
-      // The message names the provider, not the layer: keep the errno chain so a
-      // recorded outage stays diagnosable (DNS vs. refused port vs. TLS).
-      throw new LlmError('GigaChat request failed before a response arrived', 'TRANSPORT', {
-        cause: error,
-        ...transportDiagnostic(error),
-      })
-    }
+      const client = credentials(resolved)
+      const token = await this.tokens.token({
+        oauthURL: resolved.oauthURL,
+        scope: resolved.scope,
+        clientId: client.clientId,
+        clientSecret: client.clientSecret,
+      }, options.signal)
 
-    if (!response.ok) {
-      const text = await response.text().catch(() => '')
-      let parsed: unknown = text
+      const body = serialize(options, resolved, model)
+      let response
       try {
-        parsed = JSON.parse(text)
-      } catch (_nonJsonErrorBody) {
-        // The provider sometimes answers with plain text; the classifier handles both.
+        response = await fetch(`${resolved.baseURL}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            ...attributionHeaders(),
+            authorization: `Bearer ${token.token}`,
+            'content-type': 'application/json',
+            accept: 'text/event-stream',
+            'x-request-id': randomUUID(),
+            ...options.sessionId === undefined ? {} : { 'x-session-id': String(options.sessionId) },
+          },
+          body: JSON.stringify(body),
+          ...options.signal === undefined ? {} : { signal: options.signal },
+        })
+      } catch (error) {
+        if (options.signal?.aborted === true) {
+          throw new LlmError('GigaChat request aborted', 'ABORTED', { cause: error })
+        }
+        // The message names the provider, not the layer: keep the errno chain so a
+        // recorded outage stays diagnosable (DNS vs. refused port vs. TLS).
+        throw new LlmError('GigaChat request failed before a response arrived', 'TRANSPORT', {
+          cause: error,
+          ...transportDiagnostic(error),
+        })
       }
-      throw providerError(response.status, parsed, response.headers)
-    }
 
-    if (response.body === null) throw new LlmError('GigaChat returned an empty body', 'MALFORMED_RESPONSE')
-    // undici types the body as ReadableStream<any>; the SSE reader only consumes bytes.
-    yield* translate(parseSse(response.body as ReadableStream<BufferSource>, options.signal))
+      if (!response.ok) {
+        const text = await response.text().catch(() => '')
+        let parsed: unknown = text
+        try {
+          parsed = JSON.parse(text)
+        } catch (_nonJsonErrorBody) {
+          // The provider sometimes answers with plain text; the classifier handles both.
+        }
+        throw providerError(response.status, parsed, response.headers)
+      }
+
+      if (response.body === null) throw new LlmError('GigaChat returned an empty body', 'MALFORMED_RESPONSE')
+      // undici types the body as ReadableStream<any>; the SSE reader only consumes bytes.
+      yield* translate(parseSse(response.body as ReadableStream<BufferSource>, options.signal))
+    } finally {
+      // Released after the stream ends, aborts, or fails: the next queued caller
+      // may start as soon as this one stops holding the connection.
+      this.gate.release()
+    }
   }
 }

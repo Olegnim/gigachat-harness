@@ -23,6 +23,12 @@ export interface ModelEntry {
   contextWindow?: number
   /** Output cap used when a request omits one; defaults to {@link Config.maxTokens}. */
   maxTokens?: number
+  /**
+   * Whether this model accepts tool definitions; defaults to true. A model that
+   * only formats a tool call without honoring its schema answers best without
+   * one, so a deployment can keep such a route tool-free.
+   */
+  tools?: boolean
 }
 
 /** Deployment inputs of the GigaChat route. */
@@ -49,6 +55,12 @@ export interface Config {
   temperature?: number
   /** Maximum provider idle time per outstanding stream read. */
   streamIdleTimeoutMs: number
+  /**
+   * Maximum model requests this route keeps in flight. The credential's tariff
+   * allows a fixed number of parallel requests, and the provider answers 429
+   * beyond it, so the route queues callers instead.
+   */
+  maxConcurrentRequests: number
 }
 
 /** Validated configuration schema mounted by the loader. */
@@ -70,6 +82,7 @@ export const Config = z.object({
     name: z.string(),
     contextWindow: z.natural(),
     maxTokens: z.natural(),
+    tools: z.boolean(),
   })).default([
     { id: 'GigaChat-3-Pro', name: 'GigaChat 3 Pro', contextWindow: 128_000, maxTokens: 8_192 },
     { id: 'GigaChat-3-Ultra', name: 'GigaChat 3 Ultra', contextWindow: 128_000, maxTokens: 8_192 },
@@ -83,6 +96,8 @@ export const Config = z.object({
     .description('Sampling temperature forwarded when set.'),
   streamIdleTimeoutMs: z.natural().default(300_000)
     .description('Maximum provider idle time per outstanding stream read.'),
+  maxConcurrentRequests: z.natural().default(1)
+    .description('Maximum model requests this route keeps in flight; the credential tariff decides the safe value.'),
 })
 
 /** Accepted scopes, used to reject a typo at load instead of at request time. */
@@ -110,6 +125,8 @@ export interface ResolvedOptions {
   temperature?: number
   /** Idle budget of one stream read. */
   streamIdleTimeoutMs: number
+  /** Maximum concurrently in-flight requests on this route. */
+  maxConcurrentRequests: number
 }
 
 /** Read one validated configuration generation.
@@ -134,9 +151,11 @@ export function resolveOptions(config: Config): ResolvedOptions {
       name: entry.name ?? entry.id,
       contextWindow: entry.contextWindow ?? config.defaultContextWindow,
       maxTokens: entry.maxTokens ?? config.maxTokens,
+      tools: entry.tools ?? true,
     })),
     maxTokens: config.maxTokens,
     ...config.temperature === undefined ? {} : { temperature: config.temperature },
     streamIdleTimeoutMs: config.streamIdleTimeoutMs,
+    maxConcurrentRequests: config.maxConcurrentRequests,
   }
 }

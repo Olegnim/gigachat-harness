@@ -2726,7 +2726,7 @@ export interface Config extends ProtocolConfig, ModelListingConfig {
 ## `@deepseek-ai/dsh-llm-gigachat`
 
 - `inject`: `llm`
-- `source`: [`packages/llm/llm-gigachat/src/config.ts:29`](../packages/llm/llm-gigachat/src/config.ts)
+- `source`: [`packages/llm/llm-gigachat/src/config.ts:35`](../packages/llm/llm-gigachat/src/config.ts)
 
 ```ts config-catalog
 /** Deployment inputs of the GigaChat route. */
@@ -2753,6 +2753,12 @@ export interface Config {
   temperature?: number
   /** Maximum provider idle time per outstanding stream read. */
   streamIdleTimeoutMs: number
+  /**
+   * Maximum model requests this route keeps in flight. The credential's tariff
+   * allows a fixed number of parallel requests, and the provider answers 429
+   * beyond it, so the route queues callers instead.
+   */
+  maxConcurrentRequests: number
 }
 
 /** One advertised model and the capacities the harness needs for it. */
@@ -2765,6 +2771,12 @@ export interface ModelEntry {
   contextWindow?: number
   /** Output cap used when a request omits one; defaults to {@link Config.maxTokens}. */
   maxTokens?: number
+  /**
+   * Whether this model accepts tool definitions; defaults to true. A model that
+   * only formats a tool call without honoring its schema answers best without
+   * one, so a deployment can keep such a route tool-free.
+   */
+  tools?: boolean
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-llm-gigachat -->

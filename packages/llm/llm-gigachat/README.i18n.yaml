@@ -15,11 +15,11 @@
   en: 76368b6b1da79c80
   zh: dd1701fdf65686ba
 /deepseek-ai-dsh-llm-gigachat/use-this-package:
-  en: b35ba2c600af4138
-  zh: 826dc72d73c6c964
+  en: c08c3f16237ea941
+  zh: 1fabb1160351cf77
 /deepseek-ai-dsh-llm-gigachat/understand-the-implementation:
-  en: 92cc4d2f3498316a
-  zh: 71e38926e51e14ce
+  en: 55ce20c5f7d51663
+  zh: 92b4a96700a2f586
 /deepseek-ai-dsh-llm-gigachat/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
@@ -27,11 +27,11 @@
   en: 3cbb964fbb312714
   zh: 2b2f86453e065ad9
 /deepseek-ai-dsh-llm-gigachat/model-experience/gigachat-request/what-the-model-sees:
-  en: bab7ceac0f838ae3
-  zh: 245ce77db3727d11
+  en: 1b6af4e5a910f7e9
+  zh: 3d8b217862ce72d7
 /deepseek-ai-dsh-llm-gigachat/model-experience/gigachat-request/token-effect:
-  en: cc6f6e3412f6a6fc
-  zh: 004b57d695e5097a
+  en: 3933a356e2d3486a
+  zh: 406e2cb6b8669526
 /deepseek-ai-dsh-llm-gigachat/model-experience/gigachat-request/kv-cache-effect:
   en: 2a5ec981bc74a1d0
   zh: 53760b6e3eadb6ab
@@ -48,8 +48,8 @@
   en: ddfbea043596878d
   zh: 27471b8fe91aacdb
 /deepseek-ai-dsh-llm-gigachat/known-limitations-and-deferred-work:
-  en: bff8f5272efebffb
-  zh: 9dd34c01fc4b543c
+  en: 5198e41777de48a0
+  zh: a4c6b33e8b986a91
 /deepseek-ai-dsh-llm-gigachat/known-limitations-and-deferred-work/dev-note:
   en: 6159534c68ef178a
   zh: eda15ea324207c5b
