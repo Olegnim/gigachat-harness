@@ -16,10 +16,8 @@ export interface OAuthSettings {
   oauthURL: string
   /** Access scope sent on the token request. */
   scope: string
-  /** Client id from the deployment environment. */
-  clientId: string
-  /** Client secret from the deployment environment. */
-  clientSecret: string
+  /** Base64 `clientId:clientSecret` value: the Studio authorization key, or one derived from the client pair. */
+  authorization: string
 }
 
 /** One usable access token and the instant it stops being usable. */
@@ -81,7 +79,7 @@ export class TokenSource {
    * @returns the acquired token.
    */
   private async request(settings: OAuthSettings, signal?: AbortSignal): Promise<AccessToken> {
-    const basic = Buffer.from(`${settings.clientId}:${settings.clientSecret}`, 'utf8').toString('base64')
+    const basic = settings.authorization
     let response
     try {
       response = await fetch(settings.oauthURL, {

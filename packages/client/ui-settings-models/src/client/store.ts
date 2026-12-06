@@ -204,7 +204,7 @@ export function reasoningLevelChoices(
   return (keys?.list ?? []).map(entry => entry.value).filter((value): value is string => typeof value === 'string')
 }
 
-/** The credential reference a resolved profile names (its `apiKeyEnv` field). */
+/** The credential reference a resolved profile names (its `apiKeyEnv`, or the GigaChat route's `authKeyEnv`). */
 function apiKeyEnvOf(
   namespace: SettingsNamespaceView | undefined,
   path: readonly string[],
@@ -213,7 +213,8 @@ function apiKeyEnvOf(
   if (namespace === undefined) return undefined
   const profile = schema.getPath(namespace.value, path)
   if (typeof profile !== 'object' || profile === null) return undefined
-  const ref = (profile as { apiKeyEnv?: unknown }).apiKeyEnv
+  const fields = profile as { apiKeyEnv?: unknown; authKeyEnv?: unknown }
+  const ref = fields.apiKeyEnv ?? fields.authKeyEnv
   return typeof ref === 'string' && ref.length > 0 ? ref : undefined
 }
 
@@ -401,9 +402,9 @@ export type OnboardingReadiness =
 /**
  * Project first-run readiness from the provider/settings/credential join used
  * by the Models page. The step exists to leave the user with a model to talk
- * to, so ANY usable provider ends it; only when none exists does the official
- * DeepSeek route — the one route the prompt can offer a key field for — decide
- * whether prompting can help. A missing official configurable-provider
+ * to, so ANY usable provider ends it; only when none exists does the GigaChat
+ * route — the one route the product ships and the prompt can offer a key field
+ * for — decide whether prompting can help. A missing GigaChat configurable-provider
  * declaration means the adapter is not repairable by navigating to Models.
  * @param state - current shared Models join snapshot.
  * @returns the onboarding state without reading a parallel fact source.
@@ -420,8 +421,8 @@ export function onboardingReadiness(state: ModelsSettingsState): OnboardingReadi
   }
   if (state.rows.some(providerUsable)) return { kind: 'provider-ready' }
   const row = state.rows.find(candidate =>
-    candidate.entry.provider === 'deepseek-official'
-    && candidate.entry.settingsNs === 'llm-deepseek'
+    candidate.entry.provider === 'gigachat'
+    && candidate.entry.settingsNs === 'llm-gigachat'
     && candidate.entry.settingsPath.length === 0)
   if (row === undefined) return { kind: 'adapter-absent' }
   if (!row.entry.active) {

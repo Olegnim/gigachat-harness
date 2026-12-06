@@ -846,6 +846,8 @@ export type Config = ModelsConfig
 export interface ModelsConfig {
   /** Offer the browser API-key step automatically when no native shell owns credential onboarding. */
   credentialOnboarding: Volatile<boolean>
+  /** Offer the add-provider flow; a deployment whose composition ships every route turns it off. */
+  providerDirectory?: Volatile<boolean>
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-client-ui-settings-models -->
@@ -2724,11 +2726,13 @@ export interface Config extends ProtocolConfig, ModelListingConfig {
 ## `@deepseek-ai/dsh-llm-gigachat`
 
 - `inject`: `llm`
-- `source`: [`packages/llm/llm-gigachat/src/config.ts:35`](../packages/llm/llm-gigachat/src/config.ts)
+- `source`: [`packages/llm/llm-gigachat/src/config.ts:36`](../packages/llm/llm-gigachat/src/config.ts)
 
 ```ts config-catalog
 /** Deployment inputs of the GigaChat route. */
 export interface Config {
+  /** Credential reference holding the GigaChat Studio authorization key (base64 `clientId:clientSecret`). */
+  authKeyEnv: string
   /** Environment variable holding the OAuth client id. */
   clientIdEnv: string
   /** Environment variable holding the OAuth client secret. */
@@ -2741,6 +2745,12 @@ export interface Config {
   oauthURL: string
   /** PEM chain trusted in addition to the platform roots, for the НУЦ Минцифры certificates. */
   caFile?: string
+  /**
+   * Whether to trust the bundled НУЦ Минцифры chain. A fresh install needs it:
+   * Node reads its own roots, not the OS store. A deployment whose chain moved
+   * on supplies the newer one through `caFile`.
+   */
+  trustRussianRoots: boolean
   /** Advertised catalog; the GUI selects only from it. */
   models: ModelEntry[]
   /** Capacity fallback for a model entry that declares none. */

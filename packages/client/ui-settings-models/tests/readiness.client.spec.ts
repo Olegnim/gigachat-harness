@@ -9,16 +9,16 @@ const missingCredential: CredentialInfo = { configured: false, writable: true }
 function row(overrides: Partial<ProviderRow> = {}): ProviderRow {
   return {
     entry: {
-      provider: 'deepseek-official',
-      displayName: 'DeepSeek',
-      settingsNs: 'llm-deepseek',
+      provider: 'gigachat',
+      displayName: 'GigaChat',
+      settingsNs: 'llm-gigachat',
       settingsPath: [],
       active: true,
     },
     configured: true,
     removable: false,
-    adapterNs: 'llm-deepseek',
-    apiKeyEnv: 'DEEPSEEK_API_KEY',
+    adapterNs: 'llm-gigachat',
+    apiKeyEnv: 'GIGACHAT_API_KEY',
     credential: missingCredential,
     ...overrides,
   }

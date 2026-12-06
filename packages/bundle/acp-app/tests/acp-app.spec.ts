@@ -26,7 +26,7 @@ describe('dsh-acp-app bundle', () => {
     expect(rows.find(row => row.id === 'acp-app-startup')?.name).toBe('@deepseek-ai/dsh-acp-app')
     expect(rows.find(row => row.id === 'acp')).toMatchObject({
       inject: ['acpAppStartup'],
-      config: { provider: 'gigachat', model: 'GigaChat-3-Pro' },
+      config: { provider: 'gigachat', model: 'GigaChat-2-Max' },
     })
   })
 })

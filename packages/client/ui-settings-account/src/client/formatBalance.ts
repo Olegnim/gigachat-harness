@@ -17,5 +17,7 @@ export function formatBalance(amount: string, symbol: '¥' | '$'): string {
 
 function addCommas(value: string): string {
   const [integer, fraction] = value.split('.')
-  return `${Number(integer).toLocaleString()}.${fraction}`
+  // The balance follows the Platform's fixed en-US currency grouping; the host
+  // locale would otherwise render a non-breaking space on ru-RU machines.
+  return `${Number(integer).toLocaleString('en-US')}.${fraction}`
 }

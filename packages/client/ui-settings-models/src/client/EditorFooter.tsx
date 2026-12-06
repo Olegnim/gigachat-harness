@@ -38,6 +38,8 @@ export interface EditorFooterProps {
   cancelLabelKey?: keyof typeof en
   /** Dismiss the card without committing. */
   onCancel: () => void
+  /** Hide the dismiss action: the card is the page itself and cannot be closed. */
+  hideCancel?: boolean
   /** Run the card's commit. */
   onSubmit: () => void
   /** Keep the row at the scroll edge of the page while the card is taller than the page. */
@@ -57,14 +59,18 @@ export function EditorFooter(props: EditorFooterProps): ReactNode {
     <div className={`${styles['editorFooter']} ${props.sticky === true ? styles['editorFooterSticky'] : ''}`}>
       <div className={styles['editorNotes']}>{props.children}</div>
       <div className={styles['editorActions']}>
-        <button
-          type="button"
-          className={styles['secondaryButton']}
-          disabled={props.busy}
-          onClick={props.onCancel}
-        >
-          {t(props.cancelLabelKey ?? 'cancel')}
-        </button>
+        {props.hideCancel === true
+          ? null
+          : (
+            <button
+              type="button"
+              className={styles['secondaryButton']}
+              disabled={props.busy}
+              onClick={props.onCancel}
+            >
+              {t(props.cancelLabelKey ?? 'cancel')}
+            </button>
+          )}
         <button
           type="button"
           className={styles['primaryButton']}

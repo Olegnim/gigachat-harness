@@ -5,22 +5,23 @@ import {
   createAssistantMessage, createSystemMessage, createToolResultMessage, createUserMessage, ToolCallId,
 } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions } from '@deepseek-ai/dsh-llm'
-import { resolveOptions } from '../src/config.ts'
-import type { Config } from '../src/config.ts'
+import { resolveOptions, Config } from '../src/config.ts'
 import { serialize, textOf } from '../src/serialize.ts'
 
-const config: Config = {
+const config = Config({
+  authKeyEnv: 'GIGACHAT_API_KEY',
   clientIdEnv: 'GIGACHAT_CLIENT_ID',
   clientSecretEnv: 'GIGACHAT_CLIENT_SECRET',
   scope: 'GIGACHAT_API_PERS',
   baseURL: 'https://api.giga.chat/v1',
   oauthURL: 'https://ngw.devices.sberbank.ru:9443/api/v2/oauth',
+  trustRussianRoots: true,
   models: [{ id: 'GigaChat-3-Pro', name: 'GigaChat 3 Pro', contextWindow: 128_000, maxTokens: 4_096 }],
   defaultContextWindow: 128_000,
   maxTokens: 4_096,
   streamIdleTimeoutMs: 300_000,
   maxConcurrentRequests: 1,
-}
+})
 
 const resolved = resolveOptions(config)
 const model = resolved.models[0]!

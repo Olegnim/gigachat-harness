@@ -1,0 +1,168 @@
+name: Desktop download release
+
+# Builds the unsigned Desktop installers and attaches them to a GitHub Release, so
+# users who do not build from source can download an executable.
+#
+# The release is published from `desktop-v<product version>` tags; a manual run
+# publishes the version in package.json from the selected ref. Windows unsigned
+# packaging still requires a public release configuration, which the workflow
+# writes to the Git-ignored apps/desktop/.env.windows. macOS unsigned packaging
+# reads no release configuration at all.
+on:
+  push:
+    tags: ['desktop-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-download-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+
+env:
+  DSH_TELEMETRY_DISABLED: '1'
+  DESKTOP_NODE_VERSION: '24.22.3'
+  # Packaging validates a mandatory-update origin even for unsigned Windows builds.
+  # It only has to be a public HTTPS origin: github.com answers without a policy,
+  # so the installed application polls and keeps working. Set the repository
+  # variable DESKTOP_MANDATORY_UPDATE_ORIGIN to use a real policy endpoint.
+  DESKTOP_MANDATORY_UPDATE_ORIGIN: ${{ vars.DESKTOP_MANDATORY_UPDATE_ORIGIN || 'https://github.com' }}
+
+jobs:
+  windows_x64:
+    name: Windows x64 installer
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5.0.0
+        with:
+          dest: ${{ runner.temp }}/setup-pnpm-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: ${{ env.DESKTOP_NODE_VERSION }}
+          cache: pnpm
+      - name: Install (immutable)
+        run: pnpm install --frozen-lockfile
+      - name: Write the unsigned packaging configuration
+        shell: pwsh
+        run: |
+          $lines = @(
+            'DSH_DESKTOP_APP_ID=com.gigachat.harness'
+            'DSH_DESKTOP_AUTO_UPDATE_ENV=production'
+            "DSH_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN=$env:DESKTOP_MANDATORY_UPDATE_ORIGIN"
+            'DSH_DESKTOP_MANDATORY_UPDATE_CONFIG={}'
+            'DSH_DESKTOP_WINDOWS_COMPRESSION_LEVEL=7'
+          )
+          Set-Content -LiteralPath 'apps/desktop/.env.windows' -Value $lines -Encoding utf8NoBOM
+      - name: Build the unsigned installer
+        run: pnpm run package:desktop:win:x64:unsigned
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: desktop-windows-x64
+          path: apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  macos_arm64:
+    name: macOS arm64 disk image
+    runs-on: macos-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5.0.0
+        with:
+          dest: ${{ runner.temp }}/setup-pnpm-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: ${{ env.DESKTOP_NODE_VERSION }}
+          cache: pnpm
+      - name: Install (immutable)
+        run: pnpm install --frozen-lockfile
+      - name: Build the unsigned disk image
+        run: pnpm run package:desktop:mac:arm64:unsigned
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: desktop-macos-arm64
+          path: apps/desktop/.desktop-build/targets/mac-arm64/unsigned-artifacts/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+
+  macos_x64:
+    name: macOS x64 disk image
+    runs-on: macos-15-intel
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5.0.0
+        with:
+          dest: ${{ runner.temp }}/setup-pnpm-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: ${{ env.DESKTOP_NODE_VERSION }}
+          cache: pnpm
+      - name: Install (immutable)
+        run: pnpm install --frozen-lockfile
+      - name: Build the unsigned disk image
+        run: pnpm run package:desktop:mac:x64:unsigned
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: desktop-macos-x64
+          path: apps/desktop/.desktop-build/targets/mac-x64/unsigned-artifacts/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish the GitHub Release
+    needs: [windows_x64, macos_arm64, macos_x64]
+    # A failed macOS build must not withhold the Windows installer.
+    if: ${{ !cancelled() && needs.windows_x64.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.1
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release and attach every installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tag="desktop-v${version}"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match product version $version"
+            exit 1
+          fi
+          gh release view "$tag" >/dev/null 2>&1 \
+            || gh release create "$tag" --target "$GITHUB_SHA" --title "GigaChat Harness ${version}"
+          gh release edit "$tag" --notes "$(cat <<'EOF'
+          Ready-to-run installers built by GitHub Actions from this repository.
+
+          - **Windows x64**: `gigachat-harness-<version>-win-x64-unsigned.exe` — per-user NSIS installer.
+          - **macOS arm64 / x64**: `gigachat-harness-<version>-mac-<arch>-unsigned.dmg`.
+
+          These builds are unsigned. Windows SmartScreen warns about an unknown
+          publisher — choose **More info → Run anyway**. On macOS, open the disk
+          image, move the application to Applications, then right-click it and
+          choose **Open** the first time; later launches work normally.
+
+          Automatic updates are not configured for these builds: download a newer
+          release instead of using **Check for Updates**.
+          EOF
+          )"
+          (cd dist && find . -maxdepth 1 -type f \( -name '*.exe' -o -name '*.dmg' \) -exec sha256sum {} + > SHA256SUMS.txt)
+          gh release upload "$tag" dist/* --clobber

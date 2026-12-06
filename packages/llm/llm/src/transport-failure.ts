@@ -67,10 +67,11 @@ function renderNode(node: object): string | undefined {
 /** Child causes of one node: an AggregateError's members, then its own cause. */
 function children(node: object): unknown[] {
   const collected: unknown[] = []
-  const aggregate = node instanceof AggregateError ? node.errors : own(node, 'errors')
+  const aggregate: unknown = node instanceof AggregateError ? node.errors : own(node, 'errors')
   if (Array.isArray(aggregate)) {
-    collected.push(...aggregate.slice(0, MAX_MEMBERS))
-    if (aggregate.length > MAX_MEMBERS) collected.push(`${aggregate.length - MAX_MEMBERS} more cause(s)`)
+    const members: unknown[] = aggregate
+    collected.push(...members.slice(0, MAX_MEMBERS))
+    if (members.length > MAX_MEMBERS) collected.push(`${members.length - MAX_MEMBERS} more cause(s)`)
   }
   const cause = own(node, 'cause')
   if (cause !== undefined) collected.push(cause)

@@ -8,13 +8,17 @@ GigaChat Harness is a fork of [DeepSeek Harness](https://github.com/deepseek-ai/
 
 The fork keeps the upstream architecture and adds one package:
 
-- `packages/llm/llm-gigachat` — a GigaChat route (`provider: gigachat`) speaking the `/v1/chat/completions` dialect: OAuth Bearer tokens (30 min, refreshed ahead of expiry), SSE streaming, model-declared function calls, cached-token accounting, and an optional НУЦ Минцифры CA chain.
+- `packages/llm/llm-gigachat` — a GigaChat route (`provider: gigachat`) speaking the `/v1/chat/completions` dialect: OAuth Bearer tokens (30 min, refreshed ahead of expiry), SSE streaming, model-declared function calls, cached-token accounting, and a bundled НУЦ Минцифры CA chain.
 
 Beyond that package the fork keeps its state separate from an installed GigaChat Harness and records its own transport diagnostics:
 
 - its own Harness home (`%APPDATA%\GigaChat Harness\home` on Windows) and Electron profile, so launching it never rewrites the installed application's sessions, credentials, or `desktop` profile;
 - `pnpm run diagnose:network`, a standalone probe of DNS, TCP, TLS, the Windows ephemeral port pool, and recent `Tcpip` 4231/4266 events;
 - a rebranded desktop shell (`GigaChat Harness.exe`, profile `gigachat-desktop`).
+
+## Download
+
+Prebuilt installers are attached to [GitHub Releases](https://github.com/Olegnim/gigachat-harness/releases): a Windows x64 NSIS installer and macOS arm64/x64 disk images. They are unsigned, so Windows SmartScreen and macOS Gatekeeper ask for confirmation on first launch, and automatic updates are not configured — install a newer release over the old one. The rest of this README describes building from source.
 
 ## Requirements
 
@@ -43,19 +47,21 @@ pnpm run build:artifacts # artifacts only, no aggregate checks
 
 ## Configure GigaChat
 
-Credentials are never stored in the repository or in a profile file — the adapter reads environment variables whose **names** are configured:
+The GigaChat Studio authorization key can be entered in **Settings → Models**: the page stores it write-only in the profile credential store under `GIGACHAT_API_KEY`, and the adapter resolves it before every request, so no restart is needed. A headless profile supplies the same key, or the client pair it is derived from, through environment variables whose **names** are configured:
 
 ```powershell
-$env:GIGACHAT_CLIENT_ID     = '<client id from GigaChat Studio>'
+$env:GIGACHAT_API_KEY       = '<authorization key from GigaChat Studio>'
+# or the pair the key is derived from:
+$env:GIGACHAT_CLIENT_ID     = '<client id>'
 $env:GIGACHAT_CLIENT_SECRET = '<client secret>'
-$env:GIGACHAT_SCOPE         = 'GIGACHAT_API_PERS'   # or GIGACHAT_API_B2B / GIGACHAT_API_CORP
 ```
 
-If the machine has no НУЦ Минцифры root chain installed, point the adapter at a PEM bundle (or set `NODE_EXTRA_CA_CERTS`):
+The package bundles the НУЦ Минцифры chain, so a fresh install needs no certificate setup. A deployment that does not trust it can clear `trustRussianRoots`, point `caFile` at another PEM chain (the way to adopt a newer ministry chain), or set `NODE_EXTRA_CA_CERTS`:
 
 ```yaml
 - name: '@deepseek-ai/dsh-llm-gigachat'
   config:
+    authKeyEnv: GIGACHAT_API_KEY
     clientIdEnv: GIGACHAT_CLIENT_ID
     clientSecretEnv: GIGACHAT_CLIENT_SECRET
     scope: GIGACHAT_API_PERS
@@ -127,6 +133,8 @@ pnpm run package:desktop:win:x64:unsigned
 ```
 
 The unpacked application is written to `apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked/GigaChat Harness.exe`, with the NSIS installer beside it as `gigachat-harness-<version>-win-x64-unsigned.exe` — the file name comes from `artifactName` in `apps/desktop/scripts/electron-builder-config.mjs`. Windows signing variables live in `apps/desktop/config/windows-packaging/*.env.example`; copy the example to the machine configuration directory and keep the real file outside Git.
+
+Packaging probes the toolchain before it starts and requires PowerShell 7 (`pwsh`) on `PATH`: it compiles the NSIS helper and checks Authenticode signatures. A PowerShell 7 installed after the terminal started stays invisible to it — run `$env:PATH = "$env:LOCALAPPDATA\Programs\PowerShell\7;$env:PATH"` (the default per-user install directory) in that window, or restart Explorer or Windows for a permanent fix. The probe also needs Visual Studio Build Tools with the C++ workload and the system `tar`; a Node older than `^24.22.3` only makes pnpm warn.
 
 ## Sync with upstream
 

@@ -8,13 +8,17 @@ GigaChat Harness 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-
 
 本分支保留上游架构，并新增一个包：
 
-- `packages/llm/llm-gigachat` — GigaChat 路由（`provider: gigachat`），使用 `/v1/chat/completions` 协议：OAuth Bearer 令牌（30 分钟，提前刷新）、SSE 流式输出、模型声明的函数调用、缓存 token 计数，以及可选的 НУЦ Минцифры CA 证书链。
+- `packages/llm/llm-gigachat` — GigaChat 路由（`provider: gigachat`），使用 `/v1/chat/completions` 协议：OAuth Bearer 令牌（30 分钟，提前刷新）、SSE 流式输出、模型声明的函数调用、缓存 token 计数，以及内置的 НУЦ Минцифры CA 证书链。
 
 在该包之外，本分支还把自身状态与已安装的 GigaChat Harness 隔离，并记录自己的传输诊断：
 
 - 独立的 Harness home（Windows 上为 `%APPDATA%\GigaChat Harness\home`）与独立的 Electron profile，因此启动它不会改写已安装应用的会话、凭据或 `desktop` profile；
 - `pnpm run diagnose:network`，把 DNS、TCP、TLS、Windows 临时端口池与最近的 `Tcpip` 4231/4266 事件探测做成独立命令；
 - 重做过的桌面外壳（`GigaChat Harness.exe`，profile 为 `gigachat-desktop`）。
+
+## 下载
+
+预编译安装包发布在 [GitHub Releases](https://github.com/Olegnim/gigachat-harness/releases)：Windows x64 的 NSIS 安装包，以及 macOS arm64/x64 的磁盘映像。这些构建未签名，因此首次启动时 Windows SmartScreen 与 macOS Gatekeeper 会请求确认；未配置自动更新——安装新版本覆盖旧版本即可。本 README 其余部分介绍如何从源码构建。
 
 ## 环境要求
 
@@ -43,19 +47,21 @@ pnpm run build:artifacts # artifacts only, no aggregate checks
 
 ## 配置 GigaChat
 
-凭据从不存放在仓库或 profile 文件中 — 适配器读取由配置指定**名称**的环境变量：
+GigaChat Studio 的授权密钥可以直接填到 **Settings → Models**：页面以只写方式把它保存到 profile 凭据库的 `GIGACHAT_API_KEY` 下，适配器在每次请求前解析它，因此无需重启。Headless profile 也可以用环境变量提供同一密钥或组成它的 client 对，变量**名称**由配置指定：
 
 ```powershell
-$env:GIGACHAT_CLIENT_ID     = '<client id from GigaChat Studio>'
+$env:GIGACHAT_API_KEY       = '<authorization key from GigaChat Studio>'
+# or the pair the key is derived from:
+$env:GIGACHAT_CLIENT_ID     = '<client id>'
 $env:GIGACHAT_CLIENT_SECRET = '<client secret>'
-$env:GIGACHAT_SCOPE         = 'GIGACHAT_API_PERS'   # or GIGACHAT_API_B2B / GIGACHAT_API_CORP
 ```
 
-如果机器上没有安装 НУЦ Минцифры 根证书链，请让适配器指向 PEM 包（或设置 `NODE_EXTRA_CA_CERTS`）：
+本包内置 НУЦ Минцифры 证书链，因此全新安装无需配置证书。若部署方不信任该链，可关闭 `trustRussianRoots`、让 `caFile` 指向另一条 PEM 链（用于采用更新的部委证书链），或设置 `NODE_EXTRA_CA_CERTS`：
 
 ```yaml
 - name: '@deepseek-ai/dsh-llm-gigachat'
   config:
+    authKeyEnv: GIGACHAT_API_KEY
     clientIdEnv: GIGACHAT_CLIENT_ID
     clientSecretEnv: GIGACHAT_CLIENT_SECRET
     scope: GIGACHAT_API_PERS
@@ -127,6 +133,8 @@ pnpm run package:desktop:win:x64:unsigned
 ```
 
 解包后的应用写入 `apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked/GigaChat Harness.exe`，NSIS 安装包位于同一目录，文件名为 `gigachat-harness-<version>-win-x64-unsigned.exe` — 文件名来自 `apps/desktop/scripts/electron-builder-config.mjs` 中的 `artifactName`。Windows 签名变量位于 `apps/desktop/config/windows-packaging/*.env.example`；把示例复制到机器的配置目录，并让真实文件留在 Git 之外。
+
+打包会在开始前探测工具链，并要求 `PATH` 中存在 PowerShell 7（`pwsh`）：它用于编译 NSIS 辅助程序并校验 Authenticode 签名。若 PowerShell 7 是在终端启动之后安装的，该终端看不到它——在此窗口执行 `$env:PATH = "$env:LOCALAPPDATA\Programs\PowerShell\7;$env:PATH"`（默认的当前用户安装目录），或重启资源管理器/系统以永久生效。此外还需要带 C++ 工作负载的 Visual Studio Build Tools 和系统 `tar`；Node 低于 `^24.22.3` 时 pnpm 只会给出警告。
 
 ## 与上游同步
 

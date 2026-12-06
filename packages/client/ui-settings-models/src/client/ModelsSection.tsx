@@ -53,6 +53,8 @@ export interface ModelsSectionInjected {
   schema: SettingsSchemaOperations
   /** Section copy. */
   t: (key: keyof typeof en) => string
+  /** Whether the page offers the add-provider flow; deployments that ship every route turn it off. */
+  providerDirectory?: boolean
 }
 
 /**
@@ -250,16 +252,19 @@ export function providerCopy(template: string, target: ProviderIdentity): string
  * @returns the section, or null while the shell has not injected yet.
  */
 export function ModelsSection(props: ModelsSectionProps): ReactNode {
-  const { controller, useSnapshot, operations, schema, t, renderSlot } = props
+  const { controller, useSnapshot, operations, schema, t, providerDirectory, renderSlot } = props
   if (
     controller === undefined || useSnapshot === undefined || operations === undefined
     || schema === undefined || t === undefined
   ) return null
-  return <Loaded injected={{ controller, useSnapshot, operations, schema, t }} renderSlot={renderSlot} />
+  return <Loaded injected={{
+    controller, useSnapshot, operations, schema, t,
+    ...(providerDirectory === undefined ? {} : { providerDirectory }),
+  }} renderSlot={renderSlot} />
 }
 
 function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderSlot: ModelsRenderSlot }): ReactNode {
-  const { controller, operations, schema, t } = injected
+  const { controller, operations, schema, t, providerDirectory } = injected
   const snapshot = injected.useSnapshot(value => value)
   const state = { ...snapshot, rows: snapshot.rows.map(row => row.entry.provider === 'deepseek-account'
     ? { ...row, entry: { ...row.entry, displayName: t('deepSeekAccount') } } : row) }
@@ -363,6 +368,60 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
         <p className={styles['intro']}>{t('intro')}</p>
       </div>
     )
+  }
+
+  // A deployment whose composition ships one route turns the provider-directory
+  // flows off (`providerDirectory: false`). When that one route is GigaChat, the
+  // page is its card: no rows to choose between, no add card, and the editor
+  // stays open instead of hiding behind Edit.
+  const singleRow = providerDirectory === false
+    && state.rows.length === 1
+    && state.rows[0]?.entry.provider === 'gigachat'
+    ? state.rows[0]
+    : undefined
+  if (singleRow !== undefined) {
+    const namespace = state.namespaces.get(singleRow.entry.settingsNs)
+    if (namespace !== undefined) {
+      const singleTarget = targetOf(singleRow)
+      return (
+        <div className={styles['section']}>
+          <div className={styles['sectionHeader']}>
+            <h2 className={styles['title']}>{singleRow.entry.displayName}</h2>
+            <p className={styles['intro']}>{t('gigaChatIntro')}</p>
+          </div>
+          {!state.writable && state.status === 'ready' ? <p className={styles['notice']}>{t('readOnly')}</p> : null}
+          {savedTarget === undefined
+            ? null
+            : (
+              <p className={styles['savedNotice']} role="status" aria-live="polite">
+                {t('savedProvider').replace('{provider}', () => singleRow.entry.displayName)}
+              </p>
+            )}
+          <div className={styles['singleCard']}>
+            <ProviderEditor
+              key="gigachat"
+              provider={singleRow.entry.provider}
+              displayName={singleRow.entry.displayName}
+              hideTitle
+              persistent
+              namespace={namespace}
+              adapterNs={singleRow.adapterNs}
+              schema={schema}
+              settingsPath={singleRow.entry.settingsPath}
+              operations={operations}
+              t={t}
+              readOnly={!state.writable}
+              {...singleTarget.defaultBaseURL === undefined ? {} : { defaultBaseURL: singleTarget.defaultBaseURL }}
+              {...singleTarget.baseURLEnv === undefined ? {} : { baseURLEnv: singleTarget.baseURLEnv }}
+              {...singleTarget.nativeAuth === undefined ? {} : { nativeAuth: singleTarget.nativeAuth }}
+              {...singleRow.credential === undefined ? {} : { credential: singleRow.credential }}
+              {...singleRow.credentialChecks === undefined ? {} : { credentialChecks: singleRow.credentialChecks }}
+              onClose={() => { announceSaved(singleTarget) }}
+            />
+          </div>
+        </div>
+      )
+    }
   }
 
   // The saved provider as the directory currently names it. The route id is
@@ -716,7 +775,7 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
                 : null}
             </div>
           )
-          : catalogOffered || customOffered
+          : providerDirectory !== false && (catalogOffered || customOffered)
             ? (
               // One entry for both ways to gain a provider; the card behind it
               // splits them. Full width, so it lines up with the rows above.

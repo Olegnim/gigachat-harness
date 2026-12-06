@@ -1,5 +1,5 @@
 ---
-description: "Models settings and product-onboarding plugin for the dsh web client: provider rows, API-key management, model lists, and the DeepSeek first-run dialogs."
+description: "Models settings and product-onboarding plugin for the dsh web client: GigaChat's key, tariff, and model catalog, plus the provider rows, API-key management, and first-run dialogs of other deployments."
 kind: "package-reference"
 ---
 
@@ -11,7 +11,7 @@ Desktop product events use the optional [product analytics service](../product-a
 
 ## Summary
 
-`dsh-client-ui-settings-models` is the Models settings page of the dsh web client: users configure API keys (stored write-only under the profile's credential reference), edit each provider's model list, and hand-declare custom pi-ai routes, with provider rows and one editor card at a time. The page joins the provider directory, the settings document, and the credential descriptions into one shared snapshot, so a row's state stays consistent across all three. It also walks first-run users through two ordered dialogs — a versioned preview notice and the conditional official-DeepSeek credential step.
+`dsh-client-ui-settings-models` is the Models settings page of the dsh web client: users configure API keys (stored write-only under the profile's credential reference), edit each provider's model list, and hand-declare custom pi-ai routes, with provider rows and one editor card at a time. The page joins the provider directory, the settings document, and the credential descriptions into one shared snapshot, so a row's state stays consistent across all three. It also walks first-run users through two ordered dialogs — a versioned preview notice and the conditional GigaChat credential step.
 
 ## Table of Contents
 
@@ -32,6 +32,18 @@ The section title and introduction form one group above the provider list. Expan
 Saving credentials or a custom provider preserves the selected model. The user can select an available model from the composer.
 
 DeepSeek Account appears first and DeepSeek API second in the provider list; third-party providers retain their directory order.
+
+A deployment whose composition ships a single route and sets `providerDirectory: false` renders that route's card as the page itself. When the route is GigaChat, the card carries the authorization key, the access scope, the catalog checklist, the key check, and the deployment fields, with no provider rows, add card, Edit, or Cancel.
+
+### The GigaChat card
+
+The card asks for the **Authorization key** from GigaChat Studio, with a link to the project page and a note that the key encodes the Client ID and Client Secret as base64. The key stores write-only under the route's `authKeyEnv` reference (`GIGACHAT_API_KEY` by default), and a saved key shows the masked preview with replace and clear actions.
+
+Below the key, the **Access scope** select writes `GIGACHAT_API_PERS` (the default), `GIGACHAT_API_B2B`, or `GIGACHAT_API_CORP`. The **Models** checklist is a projection of the route's `models` array over the catalog the adapter reports: only catalog rows can be checked, each checked row appears in the model picker, and its max output cap is editable in K/M notation. The card refuses a save with no model checked.
+
+**Fetch available models** asks `GET /models` with the endpoint, the typed key, and the stored key when the field is blank, then marks each catalog model as available or not for that key and tariff. The action waits for a usable key and for the scope draft to be applied, because the request carries the settled scope. A refused check, an unreadable catalog, and an unreadable cap each report beside the field that owns them.
+
+The folded **Advanced settings** section edits the API root, the OAuth endpoint, the bundled trust switch, a deployment certificate chain, the parallel-request limit, and the sampling temperature. The bundled Russian Trusted Root CA and Sub CA are trusted unless the switch is cleared; `caFile` adds a newer chain without a release.
 
 Open the Models page from the Settings navigation to see every configured provider as a row. A whole-section provider whose key is not configured anywhere renders as its open setup card instead, but only in the first-run posture and only until the user closes that card. Each card kind owns its own open state, so closing one never discards a draft in another. An edited row becomes the editing surface under its own name: it shows the Provider ID beside the name when the two differ, offers no second **Edit**, and closes through **Cancel**.
 
@@ -79,13 +91,13 @@ A pi-ai provider row is a plugin row whose whole form is one route's profile; a 
 
 ### First-run dialogs
 
-After the versioned notice step completes, the DeepSeek step projects first-run readiness from the same joined snapshot. ANY provider the user can already reach ends it without rendering; only a user with none is asked for the official DeepSeek key. Configure later completes only this coordinator pass, and an absent adapter, inactive route, failed join, read-only deployment, or unusable capability completes the step without rendering — Models remains the diagnostic surface.
+After the versioned notice step completes, the GigaChat step projects first-run readiness from the same joined snapshot. ANY provider the user can already reach ends it without rendering; only a user with none is asked for the GigaChat authorization key. Configure later completes only this coordinator pass, and an absent adapter, inactive route, failed join, read-only deployment, or unusable capability completes the step without rendering — Models remains the diagnostic surface.
 
 ### Extension slots
 
 The section declares two seats for plugins distributed outside this repository, typed in [`src/client/slot-contract.ts`](src/client/slot-contract.ts) and exported from `./client`. `settings.models.provider-card` (keyed) renders inside every card that shows a directory row — a saved row's card, its first-run setup posture, and the add-provider draft — dispatched with the namespace of the adapter that serves the row as `entryKey` (the row's `settingsNs`, or `llm-pi-ai` for a pi-ai provider row, which is a namespace of its own) and owner props carrying the row's `ConfigurableProviderView`, its configured state, and its confirmed api-key credential state, so one registration under an adapter family's namespace receives every card of that family, hand-declared routes included; the hand-declared draft card has no directory row yet and dispatches nothing until saved. `settings.models.footer` (list) renders after the rows and the add controls. A registrant activates through `ctx.slots.inject` with a type-only import of this package's `/client` entry; without registrants both seats render nothing.
 
-The Models page includes **DeepSeek Account** (`deepseek-account`, **DeepSeek 账号** in Chinese). The row shows a **Signed in** status and offers no editor: the account listing supplies its models, and [model overrides](../../llm/llm-deepseek-account/README.md#use-this-package) live in `cordis.patch.yml`. The account row is hidden when its available model catalog is empty, including before sign-in and after sign-out; it returns when account models become available.
+A deployment that mounts the DeepSeek account route also lists **DeepSeek Account** (`deepseek-account`, **DeepSeek 账号** in Chinese). The row shows a **Signed in** status and offers no editor: the account listing supplies its models, and [model overrides](../../llm/llm-deepseek-account/README.md#use-this-package) live in `cordis.patch.yml`. The account row is hidden when its available model catalog is empty, including before sign-in and after sign-out; it returns when account models become available. This product mounts no DeepSeek model route, so the page never shows that row.
 
 -----
 
@@ -113,7 +125,7 @@ Concurrent `ModelsSettingsStore.load()` callers resolve after the current refres
 
 ### Onboarding coordinator
 
-The notice step owns its exact copy in `src/client/locales.ts` and its acknowledgement version in `src/onboarding-copy.ts`. Authenticated browsers compare and write `ui-settings-general.welcomeNoticeVersion` through the shared configuration form; only an explicit Continue records the current version, and an unavailable namespace or a refused write leaves the notice unacknowledged. Users who acknowledged an earlier version see the current notice again. The DeepSeek step targets `deepseek-official` in `llm-deepseek` and renders the existing `ProviderEditor` in credential-only mode inside the shared onboarding modal; `credentials.set` stays the only secret write, and no provider settings are changed.
+The notice step owns its exact copy in `src/client/locales.ts` and its acknowledgement version in `src/onboarding-copy.ts`. Authenticated browsers compare and write `ui-settings-general.welcomeNoticeVersion` through the shared configuration form; only an explicit Continue records the current version, and an unavailable namespace or a refused write leaves the notice unacknowledged. Users who acknowledged an earlier version see the current notice again. The GigaChat step targets `gigachat` in `llm-gigachat` and renders the existing `ProviderEditor` in credential-only mode inside the shared onboarding modal; `credentials.set` stays the only secret write, and no provider settings are changed.
 
 </details>
 

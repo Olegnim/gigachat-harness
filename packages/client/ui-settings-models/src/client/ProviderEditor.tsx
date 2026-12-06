@@ -28,13 +28,14 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { CredentialInfo, LlmNativeAuth, SettingsNamespaceView, SettingsPathOpView } from '@deepseek-ai/dsh-api-remotes/client'
+import type { CredentialInfo, LlmDiscoveredModel, LlmNativeAuth, SettingsNamespaceView, SettingsPathOpView } from '@deepseek-ai/dsh-api-remotes/client'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
-import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Checkbox, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   DeepSeekModelsEditor, modelDrafts, validateDeepSeekModels,
 } from './DeepSeekModelsEditor.tsx'
 import type { DeepSeekModelsValidationFailure } from './DeepSeekModelsEditor.tsx'
+import { GigaChatModelsEditor } from './GigaChatModelsEditor.tsx'
 import { apiKeyFailure } from './apiKey.ts'
 import { EditorFooter } from './EditorFooter.tsx'
 import { FoldSection } from './FoldSection.tsx'
@@ -52,8 +53,14 @@ import { ApiKeyInput } from './ApiKeyInput.tsx'
 import { RetryPolicyEditor, retryPolicyDefaults, retryPolicyFailure } from './RetryPolicyEditor.tsx'
 import styles from './ModelsSection.module.css'
 
+/** Access scopes the GigaChat credential can belong to, in tariff order. */
+const GIGACHAT_SCOPES = ['GIGACHAT_API_PERS', 'GIGACHAT_API_B2B', 'GIGACHAT_API_CORP'] as const
+
+/** Where a personal account obtains its GigaChat authorization key. */
+const GIGACHAT_STUDIO_URL = 'https://developers.sber.ru/studio/workspaces/my-space/get/gigachat-api'
+
 /** Per-adapter-family curated field sets (unknown namespaces get the hint alone). */
-type EditorLayout = 'deepseek' | 'pi-ai' | 'unknown'
+type EditorLayout = 'deepseek' | 'pi-ai' | 'gigachat' | 'unknown'
 
 
 
@@ -114,6 +121,12 @@ export interface ProviderEditorProps {
   submitBusyLabelKey?: keyof typeof en
   /** Close the editor; `changed` reports whether an Apply committed. */
   onClose: (changed: boolean) => void
+  /**
+   * Keep the card open after Apply: the single-route Models page renders this
+   * editor as the page itself, so there is no row to return to and no Cancel
+   * to dismiss it with.
+   */
+  persistent?: boolean
   /** Called on a credential form submission before the save starts. */
   onSubmitCredential?: () => void
   /**
@@ -174,6 +187,7 @@ export function pathOps(
 function layoutOf(ns: string): EditorLayout {
   if (ns === 'llm-deepseek') return 'deepseek'
   if (ns === 'llm-pi-ai') return 'pi-ai'
+  if (ns === 'llm-gigachat') return 'gigachat'
   return 'unknown'
 }
 
@@ -186,9 +200,10 @@ function refFor(
 ): string {
   const profile = schema.getPath(namespace.value, path)
   const named = typeof profile === 'object' && profile !== null
-    ? (profile as { apiKeyEnv?: unknown }).apiKeyEnv
+    ? (profile as { apiKeyEnv?: unknown; authKeyEnv?: unknown })
     : undefined
-  return typeof named === 'string' && named.length > 0 ? named : deriveKeyRef(provider)
+  const reference = named?.apiKeyEnv ?? named?.authKeyEnv
+  return typeof reference === 'string' && reference.length > 0 ? reference : deriveKeyRef(provider)
 }
 
 /**
@@ -221,6 +236,13 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   useEffect(() => { onBusyChange?.(busy || listBusy) }, [busy, listBusy, onBusyChange])
   const [failure, setFailure] = useState<string | undefined>(undefined)
   const [customizedOpen, setCustomizedOpen] = useState(false)
+  /** The catalog the GigaChat adapter reports, once read. */
+  const [gigaCatalog, setGigaCatalog] = useState<readonly LlmDiscoveredModel[] | undefined>(undefined)
+  /** Why reading the GigaChat catalog failed, when it did. */
+  const [gigaCatalogFailure, setGigaCatalogFailure] = useState<string | undefined>(undefined)
+  /** Ids the entered GigaChat key reaches; undefined until the user checks it. */
+  const [gigaAvailable, setGigaAvailable] = useState<ReadonlySet<string> | undefined>(undefined)
+  const [gigaChecking, setGigaChecking] = useState(false)
   /** Refused saves so far, and whether the last one found the required key missing. */
   const [refused, setRefused] = useState({ attempt: 0, keyMissing: false })
   const card = useInvalidFocus(refused.attempt)
@@ -237,6 +259,24 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   const disabled = props.readOnly || busy
   const adapterNs = props.adapterNs ?? namespace.ns
   const layout = layoutOf(adapterNs)
+  // The GigaChat card's model rows come from the adapter's own catalog, so the
+  // page offers exactly the models this build can send. A refused read leaves
+  // the message beside the list instead of an empty editor.
+  useEffect(() => {
+    // The credential-only card is the onboarding step: it has no model list to fill.
+    if (layout !== 'gigachat' || props.credentialOnly === true) return
+    let current = true
+    void operations.discoverModels(adapterNs, { provider: props.provider }).then((answer) => {
+      if (!current) return
+      if (answer.kind === 'found') {
+        setGigaCatalog(answer.models)
+        setGigaCatalogFailure(undefined)
+        return
+      }
+      setGigaCatalogFailure(answer.message)
+    })
+    return () => { current = false }
+  }, [adapterNs, layout, operations, props.credentialOnly, props.provider, t])
   const keyRef = refFor(schema, namespace, settingsPath, props.provider)
   // The same schema read the create card makes, so the choices offered here
   // and there cannot drift apart: both come from the adapter's own `Config`.
@@ -264,6 +304,23 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   const clearsDerivedRef = keyRemoval !== undefined && layout === 'pi-ai'
     && props.nativeAuth !== undefined && stringAt(draft, 'apiKeyEnv') === deriveKeyRef(props.provider)
 
+  /** Write a number field from a text input; an emptied or unparsable value is ignored. */
+  const setNumberField = (key: string, text: string): void => {
+    if (text.trim().length === 0) {
+      setDraft(current => schema.deletePath(current, [key]))
+      return
+    }
+    const value = Number(text)
+    /* v8 ignore next -- a number input sanitizes a non-finite entry to an empty value before this handler sees it */
+    if (!Number.isFinite(value)) return
+    setDraft(current => schema.setPath(current, [key], value))
+  }
+  /** Read a number field of the draft, falling back to the effective value. */
+  const numberOfField = (key: string): string => {
+    const value = schema.getPath(draft, [key]) ?? schema.getPath(fallback, [key])
+    return typeof value === 'number' ? String(value) : ''
+  }
+
   // The model list is validated by the same per-row checker for both families,
   // so a bad row is named by its position rather than by a blanket message.
   // Every pi-ai route's rows edit reasoning levels, catalog and hand-declared
@@ -285,6 +342,11 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   // switching an inherited route's protocol must not write a route its own models break.
   const modelFailure = validateModels(schema.getPath(draft, ['models'])
     ?? (reasoning.levelsOnly ? schema.getPath(fallback, ['models']) : undefined))
+  // The GigaChat card cannot save an empty catalog: an empty list would leave
+  // the picker with no model at all, which is not a state the product supports.
+  const gigaModelCount = layout === 'gigachat' && props.credentialOnly !== true
+    ? modelDrafts(schema.getPath(draft, ['models']) ?? schema.getPath(fallback, ['models'])).length
+    : 0
   const retryNode = useMemo(
     () => layout === 'unknown' ? undefined : schema.nodeAtPath(root, [...settingsPath, 'retryPolicy']),
     [layout, root, schema, settingsPath],
@@ -301,6 +363,28 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   // as "no key supplied" rather than as a key — that is how a card whose
   // provider already has a stored key is edited without re-entering it.
   const keyValue = keyText.trim()
+  /** Ask the provider which catalog models the entered key reaches. */
+  const checkGigaChatKey = async (): Promise<void> => {
+    setGigaChecking(true)
+    setGigaCatalogFailure(undefined)
+    try {
+      // Naming the endpoint is what makes this a live check: a route-only
+      // request asks the adapter for its own catalog and never uses a key.
+      const endpoint = probeBaseURL ?? props.defaultBaseURL
+      const answer = await operations.discoverModels(adapterNs, {
+        provider: props.provider,
+        ...endpoint === undefined ? {} : { baseURL: endpoint },
+        ...keyValue.length === 0 ? {} : { apiKey: keyValue },
+      })
+      if (answer.kind === 'refused') {
+        setGigaCatalogFailure(answer.message)
+        return
+      }
+      setGigaAvailable(new Set(answer.models.map(model => model.id)))
+    } finally {
+      setGigaChecking(false)
+    }
+  }
   // A route whose protocol cannot authenticate without a key needs a key reference or a typed key.
   const protocolNeedsKeyHere = layout === 'pi-ai' && protocolNeedsKey(probeApi)
     && stringAt(draft, 'apiKeyEnv') === undefined && stringAt(fallback, 'apiKeyEnv') === undefined
@@ -423,7 +507,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
    * narrowed so the per-family branches below are total: an unknown namespace
    * renders the hint instead and never reaches this body.
    */
-  const curatedFields = (family: 'deepseek' | 'pi-ai'): ReactNode => {
+  const curatedFields = (family: 'deepseek' | 'pi-ai' | 'gigachat'): ReactNode => {
     // What a hand-declared route names for itself and nothing else can supply.
     // A whole-section `llm-deepseek` profile is a composition fact with no
     // per-route identity for its schema to carry, hence the family test.
@@ -443,7 +527,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
     // reports, and a declared route sends no key at all.
     const namedRef = clearsDerivedRef
       ? stringAt(schema.getPath(namespace.base, settingsPath), 'apiKeyEnv')
-      : stringAt(fallback, 'apiKeyEnv')
+      : stringAt(fallback, 'apiKeyEnv') ?? stringAt(fallback, 'authKeyEnv')
     const nativeAuth = namedRef === undefined ? props.nativeAuth : undefined
     // Display method-neutral references without changing the adapter's lookup.
     const authRefs = namedRef === undefined
@@ -493,13 +577,20 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
       },
       onReset: () => { setDraft(current => schema.deletePath(current, ['models'])) },
     }
+    // The GigaChat card's tariff and key facts: a check runs against the settled
+    // scope and an available credential, so a draft that would change either
+    // holds the button until Apply.
+    const gigaScopeSaved = stringAt(fallback, 'scope') ?? 'GIGACHAT_API_PERS'
+    const gigaScopeDraft = stringAt(draft, 'scope') ?? gigaScopeSaved
+    const gigaScopeDirty = gigaScopeDraft !== gigaScopeSaved
+    const gigaHasKey = keyValue.length > 0 || detected !== undefined
     return (
       <>
         {keylessNativeAuth
           ? null
           : <div className={styles['field']}>
             <span className={styles['fieldLabel']}>
-              {t('keyInput')}
+              {family === 'gigachat' ? t('gigaChatKeyInput') : t('keyInput')}
               {authHelp}
             </span>
             <ApiKeyInput
@@ -513,7 +604,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
                 },
               } : {}}
               placeholder={keyPlaceholder}
-              aria-label={t('keyInput')}
+              aria-label={family === 'gigachat' ? t('gigaChatKeyInput') : t('keyInput')}
               invalid={shownKeyFailure !== undefined && !keyRequirementQuiet}
               aria-describedby={credentialHint === undefined ? undefined : `${props.provider}-credential-hint`}
               required={props.credentialRequired === true || protocolNeedsKeyHere}
@@ -533,12 +624,126 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
           </div>}
         {props.credentialOnly === true
           ? null
+          : family === 'gigachat'
+            ? (
+              <>
+                <p className={styles['gigaKeyHint']}>
+                  {t('gigaChatKeyHint')}{' '}
+                  <a className={styles['gigaKeyLink']} href={GIGACHAT_STUDIO_URL} target="_blank" rel="noreferrer">
+                    {t('gigaChatGetKey')}
+                  </a>
+                </p>
+                <div className={styles['field']}>
+                  <span className={styles['fieldLabel']}>{t('gigaChatScope')}</span>
+                  <select
+                    className={`${styles['input']} ${styles['selectInput']}`}
+                    value={stringAt(draft, 'scope') ?? stringAt(fallback, 'scope') ?? 'GIGACHAT_API_PERS'}
+                    aria-label={t('gigaChatScope')}
+                    disabled={disabled}
+                    onChange={(event) => { setField('scope', event.target.value) }}
+                  >
+                    {GIGACHAT_SCOPES.map(choice => <option key={choice} value={choice}>{choice}</option>)}
+                  </select>
+                  <span className={styles['advancedHint']}>{t('gigaChatScopeHint')}</span>
+                </div>
+                <GigaChatModelsEditor
+                  models={models}
+                  catalog={gigaCatalog}
+                  catalogFailure={gigaCatalogFailure}
+                  available={gigaAvailable}
+                  checking={gigaChecking}
+                  checkBlocked={!gigaHasKey ? 'keyRequired' : gigaScopeDirty ? 'gigaChatScopePending' : undefined}
+                  requiredFailure={models.length === 0 ? t('gigaChatModelsRequired') : undefined}
+                  disabled={disabled}
+                  t={t}
+                  onChange={(next) => { setDraft(current => schema.setPath(current, ['models'], next)) }}
+                  onCheck={() => { void checkGigaChatKey() }}
+                />
+                <FoldSection title={t('customized')} open={customizedOpen} onToggle={setCustomizedOpen}>
+                  <div className={styles['field']}>
+                    <span className={styles['fieldLabel']}>{t('baseUrl')}</span>
+                    <input
+                      className={styles['input']}
+                      type="text"
+                      value={stringAt(draft, 'baseURL') ?? ''}
+                      placeholder={baseURL ?? ''}
+                      aria-label={t('baseUrl')}
+                      disabled={disabled}
+                      onChange={(event) => { setField('baseURL', event.target.value === '' ? undefined : event.target.value) }}
+                    />
+                  </div>
+                  <div className={styles['field']}>
+                    <span className={styles['fieldLabel']}>{t('gigaChatOauthUrl')}</span>
+                    <input
+                      className={styles['input']}
+                      type="text"
+                      value={stringAt(draft, 'oauthURL') ?? ''}
+                      placeholder={stringAt(fallback, 'oauthURL') ?? ''}
+                      aria-label={t('gigaChatOauthUrl')}
+                      disabled={disabled}
+                      onChange={(event) => { setField('oauthURL', event.target.value === '' ? undefined : event.target.value) }}
+                    />
+                  </div>
+                  <div className={styles['field']}>
+                    <Checkbox
+                      label={t('gigaChatTrustRoots')}
+                      checked={schema.getPath(draft, ['trustRussianRoots']) !== false}
+                      disabled={disabled}
+                      onChange={(checked) => { setDraft(current => schema.setPath(current, ['trustRussianRoots'], checked)) }}
+                    />
+                    <span className={styles['advancedHint']}>{t('gigaChatTrustRootsHint')}</span>
+                  </div>
+                  <div className={styles['field']}>
+                    <span className={styles['fieldLabel']}>{t('gigaChatCaFile')}</span>
+                    <input
+                      className={styles['input']}
+                      type="text"
+                      value={stringAt(draft, 'caFile') ?? ''}
+                      placeholder={stringAt(fallback, 'caFile') ?? ''}
+                      aria-label={t('gigaChatCaFile')}
+                      disabled={disabled}
+                      onChange={(event) => { setField('caFile', event.target.value === '' ? undefined : event.target.value) }}
+                    />
+                    <span className={styles['advancedHint']}>{t('gigaChatCaFileHint')}</span>
+                  </div>
+                  <div className={styles['field']}>
+                    <span className={styles['fieldLabel']}>{t('gigaChatConcurrency')}</span>
+                    <input
+                      className={styles['input']}
+                      type="number"
+                      min={1}
+                      value={numberOfField('maxConcurrentRequests')}
+                      aria-label={t('gigaChatConcurrency')}
+                      disabled={disabled}
+                      onChange={(event) => { setNumberField('maxConcurrentRequests', event.target.value) }}
+                    />
+                    <span className={styles['advancedHint']}>{t('gigaChatConcurrencyHint')}</span>
+                  </div>
+                  <div className={styles['field']}>
+                    <span className={styles['fieldLabel']}>{t('gigaChatTemperature')}</span>
+                    <input
+                      className={styles['input']}
+                      type="number"
+                      step="0.1"
+                      value={numberOfField('temperature')}
+                      aria-label={t('gigaChatTemperature')}
+                      disabled={disabled}
+                      onChange={(event) => { setNumberField('temperature', event.target.value) }}
+                    />
+                    <span className={styles['advancedHint']}>{t('gigaChatTemperatureHint')}</span>
+                  </div>
+                </FoldSection>
+              </>
+            )
+            : null}
+        {props.credentialOnly === true
+          ? null
           : (
             <>
               {/* Both families edit the same rows through the same contract; only
                   the extras differ — DeepSeek's inherited capacities, pi-ai's
                   endpoint interrogation. */}
-              {family === 'deepseek'
+              {family === 'gigachat' ? null : family === 'deepseek'
                 ? (
                   <DeepSeekModelsEditor
                     {...catalogProps}
@@ -561,7 +766,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
                     onBusyChange={setListBusy}
                   />
                 )}
-              <FoldSection title={t('customized')} open={customizedOpen} onToggle={setCustomizedOpen}>
+              {family === 'gigachat' ? null : <FoldSection title={t('customized')} open={customizedOpen} onToggle={setCustomizedOpen}>
                 {/* The name and the protocol are the create card's two remaining
                     profile fields; a route the adapter ships defaults both from
                     its catalog entry and neither belongs on its card. */}
@@ -650,7 +855,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
                       }}
                     />
                   )}
-              </FoldSection>
+              </FoldSection>}
             </>
           )}
       </>
@@ -676,7 +881,9 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
         t={t}
         busy={busy}
         sticky={props.credentialOnly !== true}
+        hideCancel={props.persistent === true}
         submitDisabled={disabled || layout === 'unknown'
+          || (layout === 'gigachat' && props.credentialOnly !== true && gigaModelCount === 0)
           || (props.credentialRequired === true && keyValue.length === 0)}
         submitLabelKey={props.submitLabelKey ?? 'apply'}
         submitBusyLabelKey={props.submitBusyLabelKey ?? 'applying'}

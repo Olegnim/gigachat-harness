@@ -29,6 +29,8 @@ export async function* parseSse(
     if (typeof raw !== 'object' || raw === null) {
       throw new LlmError('GigaChat stream frame is not an object', 'MALFORMED_RESPONSE')
     }
-    yield raw as WireChatResponse
+    // The frame is a structural subset of the wire response: every field the
+    // adapter reads is optional there, so the parsed object is one.
+    yield raw
   }
 }

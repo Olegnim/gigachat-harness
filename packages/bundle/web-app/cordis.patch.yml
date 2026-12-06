@@ -373,6 +373,10 @@
 
     - id: ui-settings-models
       name: '@deepseek-ai/dsh-client-ui-settings-models'
+      # GigaChat is the only route the product ships, so the Models page is its
+      # card: no provider directory to add routes from.
+      config:
+        providerDirectory: false
 
     # Plugin management: the sidebar Plugins page installs, enables, disables,
     # and removes the profile's bundles through the `pluginManager` Remote.

@@ -3,41 +3,23 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/user/guide/providers.md
 /configure-models:
-  en: b1631dcf25e805a1
-  zh: 8ded02e2ae87f00b
-/configure-models/configure-deepseek:
-  en: 2dbcf2b118d86e56
-  zh: 5cdc728de0ff3e42
-/configure-models/add-a-third-party-provider:
-  en: 1043fe672fc51d1a
-  zh: fdf7974f32be6096
-/configure-models/add-a-custom-model-api:
-  en: 1f55d7d94cbfbd80
-  zh: 94e5a8bc7625d760
-/configure-models/add-a-custom-model-api/discover-models:
-  en: e0caf0279fcf62c9
-  zh: 88f9265d298762c7
-/configure-models/select-a-model:
-  en: e92ca9bb46f87505
-  zh: f392a3c5ad1fea89
-/configure-models/advanced-configuration:
-  en: 217be2655684ec9f
-  zh: 50bb9ce264c545f3
-/configure-models/advanced-configuration/image-input:
-  en: ba16bcbc9cbeb53e
-  zh: 4d7e45b740d17a7b
-/configure-models/advanced-configuration/deepseek-account-models:
-  en: 0e632881f55d6eb8
-  zh: 3ec4245777c810aa
-/configure-models/advanced-configuration/reasoning-effort:
-  en: 18ace0b68fd3207f
-  zh: 1650b814020d0ea5
-/configure-models/advanced-configuration/request-compatibility:
-  en: 6f52195d1502783e
-  zh: 34dbbeacb541afd4
-/configure-models/advanced-configuration/providers-supplied-by-a-deployment:
-  en: 0b73233f039e4818
-  zh: d377cca36fdc812f
+  en: 0d50269cb07d167f
+  zh: 8b97894127bcfee1
+/configure-models/connect-gigachat:
+  en: 9baf40f3c0660886
+  zh: a57b1acc6e10d75d
+/configure-models/choose-models:
+  en: afc5dd64f48a7f11
+  zh: b9ac5b5bff038584
+/configure-models/check-the-key:
+  en: f4d94f1ae501dd4a
+  zh: 67eb3c13f1c044f8
+/configure-models/advanced-settings:
+  en: 869548ba8dd37be3
+  zh: f8c0f2ed72d69abb
+/configure-models/configure-a-headless-profile:
+  en: 899475e4fbaf629c
+  zh: 60dcb83c5290a277
 /configure-models/troubleshooting:
-  en: 941e0027d0decaad
-  zh: 4233dbb97c08d348
+  en: eda2353309e38835
+  zh: 0c3d413722310d57

@@ -12,16 +12,16 @@ export interface WireFunctionCall {
   id?: string
   /** Declared function name. */
   name: string
-  /** Parsed arguments object, not a JSON string. */
-  arguments: Record<string, unknown>
+  /** Parsed arguments object, not a JSON string; absent when the provider omits them. */
+  arguments?: Record<string, unknown>
 }
 
 /** One conversation message as the provider accepts it. */
 export interface WireMessage {
   /** Author role; the provider knows no `developer` and no `tool` role on v1. */
   role: 'system' | 'user' | 'assistant' | 'function'
-  /** Message text; an assistant turn that only calls a function sends an empty string. */
-  content: string
+  /** Message text; an assistant turn that only calls a function sends an empty string, and a streamed fragment may omit it. */
+  content?: string
   /** Invocation requested by this assistant turn. */
   function_call?: WireFunctionCall
   /** Correlates the following `function` result with this assistant turn. */

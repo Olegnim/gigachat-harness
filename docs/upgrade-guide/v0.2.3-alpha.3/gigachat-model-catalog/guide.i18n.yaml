@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.3/gigachat-model-catalog/guide.md
+/:
+  en: 6375ae567f01d60a
+  zh: 266543b959663236
+/gigachat-defaults-now-name-the-documented-models:
+  en: 8b4b453758497251
+  zh: 3f9f6b8055c5ce9d
+/gigachat-defaults-now-name-the-documented-models/change:
+  en: 4c315aa0360be2aa
+  zh: 979c6500402a0a3a
+/gigachat-defaults-now-name-the-documented-models/migration:
+  en: 77db926d29aed017
+  zh: 81301035545dda09

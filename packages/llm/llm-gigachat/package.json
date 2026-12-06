@@ -29,6 +29,7 @@
     "@deepseek-ai/dsh-llm": "workspace:*"
   },
   "dependencies": {
+    "@deepseek-ai/dsh-credentials": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~",
     "eventsource-parser": "^3.1.0"
   },

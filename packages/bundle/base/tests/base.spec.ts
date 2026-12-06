@@ -53,9 +53,11 @@ describe('dsh-base bundle', () => {
     // default selection names the GigaChat route.
     expect(rows.filter(row => row.id === 'llm-deepseek' || row.id === 'llm-deepseek-account')).toHaveLength(0)
     expect(rows.filter(row => row.id === 'llm-gigachat')).toHaveLength(1)
+    // The multi-provider catalog is not a route this product offers.
+    expect(rows.find(row => row.id === 'llm-pi-ai')?.disabled).toBe(true)
     expect(rows.find(row => row.id === 'agent-default-model')?.config).toEqual({
       provider: 'gigachat',
-      model: 'GigaChat-3-Pro',
+      model: 'GigaChat-2-Max',
     })
   })
 

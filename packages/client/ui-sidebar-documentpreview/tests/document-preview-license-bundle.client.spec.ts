@@ -113,5 +113,6 @@ describe('published document preview licenses', () => {
     } finally {
       rmSync(output, { recursive: true, force: true })
     }
-  })
+    // `pnpm pack` rewrites the package on disk; a cold store on Windows exceeds the default 5 s.
+  }, 120_000)
 })
